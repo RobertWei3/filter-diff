@@ -1,85 +1,144 @@
-# filter-diff
+# FAISSDocumentStore ignores nested metadata in filters
 
-**Same filter, different vector store, different answer?**
-
-RAG frameworks let you write one metadata filter and run it on any vector store.
-Under the hood, every store has its own translator from the framework's filter
-language to the store's native query. Those translators are written by different
-people, and they don't always agree.
-
-`filter-diff` runs one set of framework-neutral filter cases on a reference
-implementation and on each store, then prints a compatibility matrix:
-
-| verdict | meaning |
+| | |
 |---|---|
-| ✅ | same documents as the reference |
-| ⚠️ | the store clearly says "not supported" (an honest limitation) |
-| ❓ | an unexpected error such as `IndexError` |
-| 🔸 | the reference refuses the filter, but the store returns results anyway |
-| ❌ | **the store silently returns different documents** |
+| **Status** | Reported, awaiting maintainer feedback |
+| **Upstream issue** | [deepset-ai/haystack-core-integrations#4378](https://github.com/deepset-ai/haystack-core-integrations/issues/4378) |
+| **Component** | `faiss-haystack` (`FAISSDocumentStore`, `FAISSEmbeddingRetriever`) |
+| **Affected versions** | `faiss-haystack` 3.1.1 and `main` as of [`52ed2a7`](https://github.com/deepset-ai/haystack-core-integrations/commit/52ed2a7ec9af706f09cbcd0fd0d07aeb5c686724) (2026-12-01) |
+| **Severity** | High: wrong results with no error; `delete_by_filter` can delete every document |
+| **Found by** | filter-diff case `nested-key` (`cases/core.yaml`) |
 
-❌ is the one that hurts: no error, wrong context for your LLM.
+## TL;DR
 
-## Current scope (v0.1)
+`FAISSDocumentStore` reads a filter field such as `meta.author.team` as one flat key,
+`meta["author.team"]`, instead of walking into `meta["author"]["team"]`. Every nested
+value is therefore treated as missing (`None`). Haystack's reference implementation
+walks the path, so the two stores return different documents for the same filter.
 
-- Framework: **Haystack 2.x**, with `InMemoryDocumentStore` as the reference
-- Stores: **FAISS**, **Chroma**, **Qdrant** (all run in-process, no Docker needed)
-- 24 cases: missing fields and nulls, int vs float, bool vs int, empty lists,
-  string and date ranges, timezones, NOT semantics, empty AND/OR, nested keys
+## Impact
 
-Planned: LlamaIndex (`MetadataFilters`) and LangChain (`structured_query`
-translators), more stores via Docker, a scheduled CI run and a published matrix.
+| Filter on a nested field | Reference (`InMemoryDocumentStore`) | `FAISSDocumentStore` |
+|---|---|---|
+| `==`, `in`, `>`, `>=`, `<`, `<=` | matching documents | **no documents** |
+| `!=`, `not in` | non-matching documents | **every document** (filter ignored) |
+| `delete_by_filter` with `!=` | deletes the non-matching documents | **deletes every document** |
+| `delete_by_filter` / `update_by_filter` with `==` | acts on the matching documents | **acts on nothing** |
 
-## Quick start
+Neither store raises an error or a warning, and return values look normal
+(for example `delete_by_filter` returns `3`), so a caller has no signal that anything went wrong.
+
+The bug reaches every code path that evaluates a filter:
+`filter_documents`, `FAISSEmbeddingRetriever` (run-time, init-time and merged filters),
+`count_documents_by_filter`, `delete_by_filter`, `update_by_filter`, and the `filters`
+argument of `get_metadata_field_unique_values` and `count_unique_metadata_by_filter`.
+Nested conditions inside `AND` / `OR` / `NOT` propagate the error.
+
+**Not affected:** top-level fields, and documents whose nested path is genuinely missing
+or interrupted by a `None`, string, list or empty-dict value. Both stores treat those as `None`.
+
+## Reproduction
+
+Minimal example (also posted in the issue):
 
 ```bash
-git clone <this repo> && cd filter-diff
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[all,dev]"
-
-filter-diff targets          # list available targets
-filter-diff run              # writes report/report.md and report/results.json
-filter-diff run --targets haystack/qdrant
+OMP_NUM_THREADS=1 python investigations/haystack-4378-faiss-nested-meta/issue_repro.py
 ```
 
-On macOS, if FAISS hangs, set `OMP_NUM_THREADS=1`.
-
-## Writing cases
-
-Cases live in YAML (`cases/core.yaml`). Filters use a small neutral syntax:
-
-```yaml
-- id: in-empty-list
-  group: membership
-  filter: {field: tag, op: in, value: []}
-  why: Empty in should match nothing.
+```
+InMemoryDocumentStore  team == legal -> ['contract-guide', 'privacy-faq']
+InMemoryDocumentStore  team != legal -> ['api-reference']
+FAISSDocumentStore     team == legal -> []
+FAISSDocumentStore     team != legal -> ['api-reference', 'contract-guide', 'privacy-faq']
 ```
 
-- comparison: `{field, op, value}` with `op` in `== != > >= < <= in "not in"`
-- logic: `{op: AND|OR|NOT, conditions: [...]}`
-- dotted fields address nested metadata: `nested.k`
+`OMP_NUM_THREADS=1` avoids an OpenMP conflict between FAISS and PyTorch on macOS.
 
-Expected results are not written by hand: they come from the reference implementation.
+## Root cause
 
-## How it works
+[`FAISSDocumentStore._get_doc_value`](https://github.com/deepset-ai/haystack-core-integrations/blob/52ed2a7ec9af706f09cbcd0fd0d07aeb5c686724/integrations/faiss/src/haystack_integrations/document_stores/faiss/document_store.py#L112-L124)
+strips the `meta.` prefix and calls `doc.meta.get("author.team")`. The nested dict is stored
+correctly, but no flat key with that name exists, so the lookup returns `None`.
 
-1. Every target gets a fresh store. Documents are written one at a time.
-2. Documents are read back and compared with what was written (type-strict),
-   so you can tell "the translator is wrong" from "the store dropped the value on write".
-3. Each case is translated by the target's adapter and run as a metadata-only
-   `filter_documents` call (no embeddings involved).
-4. Outcomes are classified against the reference and rendered as Markdown and JSON.
+The chain that turns this into data loss:
 
-Adding a store means writing one small adapter class (`src/filter_diff/adapters/`).
+1. [Line 337](https://github.com/deepset-ai/haystack-core-integrations/blob/52ed2a7ec9af706f09cbcd0fd0d07aeb5c686724/integrations/faiss/src/haystack_integrations/document_stores/faiss/document_store.py#L337):
+   the filter evaluation gets `None` for every document.
+2. `None != "legal"` is true, so every document matches a `!=` filter.
+3. [Line 404](https://github.com/deepset-ai/haystack-core-integrations/blob/52ed2a7ec9af706f09cbcd0fd0d07aeb5c686724/integrations/faiss/src/haystack_integrations/document_stores/faiss/document_store.py#L404):
+   `delete_by_filter` deletes whatever `filter_documents` returns.
 
-## Reading the results responsibly
+For comparison, Haystack's reference logic
+([`haystack/utils/filters.py`, v3.5.0](https://github.com/deepset-ai/haystack/blob/v3.5.0/haystack/utils/filters.py#L306-L319))
+splits the field on `.` and walks level by level, returning `None` when a level is missing
+or is not a dict.
 
-A difference is not automatically a bug. Stores have documented limits, and the
-reference has quirks of its own (Haystack treats `True == 1`, for example).
-Before opening an upstream issue: check the store's docs, search existing
-issues and PRs, and confirm a real user would be affected. Every report records
-exact package versions; please include them.
+**Why CI did not catch it:** the shared `FilterDocumentsTest` suite has no nested-field case,
+and FAISS passes every test in it.
 
-## License
+## Evidence
 
-Apache-2.0
+All scripts compare `FAISSDocumentStore` with `InMemoryDocumentStore` on the same documents.
+Results are identical on `faiss-haystack` 3.1.1 and on `main` at `52ed2a7`.
+
+| Script | Question | Result |
+|---|---|---|
+| `issue_repro.py` | Minimal example from the issue | FAISS returns `[]` for `==` and every document for `!=` |
+| `retriever_repro.py` | Does a real pipeline hit it? (`FAISSEmbeddingRetriever`, realistic metadata) | 4 of 5 cases differ; the top-level control matches |
+| `nested_repro.py` | Which key does FAISS actually read? (adds a flat `"person.name"` key) | 5 of 5 differ; FAISS matches the flat key |
+| `nested_more_tests.py` | Retriever, count / delete / update, helpers, edge cases | 9 of 14 differ; `delete_by_filter` removes the wrong document |
+| `helpers_repro.py` | Are the metadata helper methods affected? | Only through their `filters` argument (see Notes) |
+| `edge_repro.py` | Missing and non-dict levels, `AND` / `OR` / `NOT` | 13 of 18 differ, all explained by "nested value is always `None`"; FAISS never crashes |
+
+## Proposed fix
+
+Resolve dotted `meta.` paths in the filter evaluation only, the same way the reference does
+(missing or non-dict level becomes `None`, no exception), through a new helper used by
+`_check_condition`. `_get_doc_value` stays unchanged, so the metadata helper methods keep their
+current behavior.
+
+Verified locally against `52ed2a7`:
+
+- 9 new regression tests fail before the change and pass after it
+- Existing tests: unit 26 passed, integration 90 passed (2 skipped); `ruff` and `mypy` clean
+- `retriever_repro.py` 0 of 5 and `edge_repro.py` 0 of 18 cases differ after the fix
+
+## Open questions (asked in the issue)
+
+1. **Flat keys that contain a dot.** FAISS currently matches `{"author.team": "legal"}` for
+   `meta.author.team == "legal"`; after the fix it will not (the reference does not either).
+   Follow the reference strictly (`fix(faiss)!:`), or fall back to the flat key for backward compatibility?
+2. **Reuse the reference implementation?** Replacing FAISS's own filter evaluation with
+   `haystack.utils.filters.document_matches_filter` would also align other differences,
+   at the cost of a larger behavior change.
+
+## Notes and related findings
+
+These came up during the investigation but have different root causes, so they are not part of #4378:
+
+- The **field-name** argument of `get_metadata_field_min_max`, `get_metadata_field_unique_values` and
+  `count_unique_metadata_by_filter` does not resolve nested keys in either store. Consistent, so not a FAISS bug.
+- `count_unique_metadata_by_filter` returns keys without the `meta.` prefix in InMemory (`{"team": 2}`)
+  and with it in FAISS (`{"meta.team": 2}`).
+- `InMemoryEmbeddingRetriever` silently ignores `filter_policy="merge"` when it is passed as a string
+  instead of `FilterPolicy.MERGE`.
+
+## Timeline
+
+| Date | Event |
+|---|---|
+| 2026-11-30 | filter-diff v0.1 flags `nested-key` as ❌ for FAISS |
+| 2026-12-01 | Root cause confirmed; impact, retriever path, helpers and edge cases tested |
+| 2026-12-01 | Fix and regression tests prepared locally |
+| 2026-12-01 | Reported as [#4378](https://github.com/deepset-ai/haystack-core-integrations/issues/4378) |
+
+## Environment
+
+macOS, Python 3.14.8, `haystack-ai` 3.5.0, `faiss-haystack` 3.1.1, `faiss-cpu` 1.16.0.
+
+```bash
+# from the filter-diff repo root
+source .venv/bin/activate
+pip install -e ".[all]"
+OMP_NUM_THREADS=1 python investigations/haystack-4378-faiss-nested-meta/<script>.py
+```
