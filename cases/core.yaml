@@ -1,0 +1,152 @@
+# Core filter cases for filter-diff.
+#
+# Filters use a small framework-neutral syntax:
+#   comparison: {field: <name>, op: <==|!=|>|>=|<|<=|in|not in>, value: <any>}
+#   logic:      {op: <AND|OR|NOT>, conditions: [<filter>, ...]}
+# Field names are metadata keys; dots address nested keys ("nested.k").
+#
+# Each adapter translates these into its framework's own syntax.
+# The expected result is NOT written here: it comes from running the
+# framework's reference implementation (e.g. Haystack's InMemoryDocumentStore).
+
+documents:
+  - id: a
+    meta: {tag: x, n: 1, flag: true, name: alice}
+  - id: b
+    meta: {tag: y, n: 2.0, flag: false, name: bob, date: "2024-01-15T00:00:00"}
+  - id: c
+    meta: {tag: null, n: 3, name: carol}
+  - id: d
+    meta: {name: dave}                       # no tag, no n
+  - id: e
+    meta: {name: erin, date: "2025-01-01T00:00:00", nested: {k: 1}}
+
+cases:
+  # ---------- equality ----------
+  - id: eq-string
+    group: equality
+    filter: {field: tag, op: "==", value: x}
+    why: Baseline. Every store should agree.
+
+  - id: ne-missing-field
+    group: equality
+    filter: {field: tag, op: "!=", value: x}
+    why: Does != match documents where the field is missing or null? Frameworks disagree on this.
+
+  - id: eq-none
+    group: equality
+    filter: {field: tag, op: "==", value: null}
+    why: Is "field is null" the same as "field is missing"? Some stores cannot store null at all.
+
+  - id: eq-int-vs-float
+    group: equality
+    filter: {field: n, op: "==", value: 2}
+    why: Stored 2.0, queried 2. Typed payloads may treat int and float as different.
+
+  - id: eq-bool-vs-int
+    group: equality
+    filter: {field: flag, op: "==", value: 1}
+    why: In Python True == 1. Should a filter inherit that?
+
+  - id: eq-int-vs-bool
+    group: equality
+    filter: {field: n, op: "==", value: true}
+    why: Mirror of the previous case.
+
+  # ---------- membership ----------
+  - id: in-list
+    group: membership
+    filter: {field: tag, op: in, value: [x, y]}
+    why: Baseline for in.
+
+  - id: not-in-missing-field
+    group: membership
+    filter: {field: tag, op: not in, value: [x]}
+    why: Same missing-field question as !=.
+
+  - id: in-empty-list
+    group: membership
+    filter: {field: tag, op: in, value: []}
+    why: Empty in should match nothing. A naive translation produces "no constraint" and returns everything.
+
+  - id: not-in-empty-list
+    group: membership
+    filter: {field: tag, op: not in, value: []}
+    why: Empty not in should match everything, including documents without the field.
+
+  - id: in-non-list
+    group: membership
+    filter: {field: tag, op: in, value: x}
+    why: Malformed input. A clear error is the best answer.
+
+  # ---------- range ----------
+  - id: gt-number
+    group: range
+    filter: {field: n, op: ">", value: 1}
+    why: Baseline for ranges across int and float values.
+
+  - id: gte-number
+    group: range
+    filter: {field: n, op: ">=", value: 2}
+    why: Boundary on a value stored as float (2.0).
+
+  - id: gt-none
+    group: range
+    filter: {field: n, op: ">", value: null}
+    why: Comparing with null. Error, or match nothing?
+
+  - id: gt-plain-string
+    group: range
+    filter: {field: name, op: ">", value: b}
+    why: Plain strings are not orderable in some frameworks; others compare alphabetically.
+
+  - id: gt-date
+    group: range
+    filter: {field: date, op: ">", value: "2024-06-01"}
+    why: ISO date strings. Some stores only order numbers.
+
+  - id: eq-date-timezone
+    group: range
+    filter: {field: date, op: "==", value: "2025-01-01T00:00:00+00:00"}
+    why: Same instant, one string has a timezone and one does not.
+
+  # ---------- logic ----------
+  - id: and-basic
+    group: logic
+    filter: {op: AND, conditions: [{field: n, op: ">", value: 1}, {field: tag, op: "==", value: y}]}
+    why: Baseline for AND.
+
+  - id: or-basic
+    group: logic
+    filter: {op: OR, conditions: [{field: tag, op: "==", value: x}, {field: n, op: ">", value: 2}]}
+    why: Baseline for OR.
+
+  - id: not-semantics
+    group: logic
+    filter: {op: NOT, conditions: [{field: n, op: ">=", value: 2}, {field: tag, op: "==", value: y}]}
+    why: NOT with several conditions means not (A and B), not "neither A nor B".
+
+  - id: and-empty
+    group: logic
+    filter: {op: AND, conditions: []}
+    why: By convention an empty AND is true (matches everything).
+
+  - id: or-empty
+    group: logic
+    filter: {op: OR, conditions: []}
+    why: By convention an empty OR is false (matches nothing).
+
+  - id: nested-logic
+    group: logic
+    filter:
+      op: OR
+      conditions:
+        - {op: AND, conditions: [{field: tag, op: "==", value: x}, {field: flag, op: "==", value: true}]}
+        - {field: name, op: "==", value: dave}
+    why: Logic inside logic.
+
+  # ---------- nested fields ----------
+  - id: nested-key
+    group: nested
+    filter: {field: nested.k, op: "==", value: 1}
+    why: Dotted path into a nested dict. Some stores flatten or drop nested values.

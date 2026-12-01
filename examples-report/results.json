@@ -1,0 +1,1306 @@
+{
+  "started_at": "2026-12-01 02:09 UTC",
+  "python": "3.13.18",
+  "reference": {
+    "key": "haystack/inmemory",
+    "title": "InMemory (reference)",
+    "versions": {
+      "haystack-ai": "3.5.0"
+    },
+    "rejected": {},
+    "storage_changes": {},
+    "skipped_reason": null
+  },
+  "targets": [
+    {
+      "key": "haystack/faiss",
+      "title": "FAISS",
+      "versions": {
+        "haystack-ai": "3.5.0",
+        "faiss-haystack": "3.1.1",
+        "faiss-cpu": "1.16.0"
+      },
+      "rejected": {},
+      "storage_changes": {},
+      "skipped_reason": null
+    },
+    {
+      "key": "haystack/chroma",
+      "title": "Chroma",
+      "versions": {
+        "haystack-ai": "3.5.0",
+        "chroma-haystack": "5.1.1",
+        "chromadb": "1.5.9"
+      },
+      "rejected": {},
+      "storage_changes": {
+        "c": {
+          "tag": "dropped `tag` (was None)"
+        },
+        "e": {
+          "nested": "dropped `nested` (was {'k': 1})"
+        }
+      },
+      "skipped_reason": null
+    },
+    {
+      "key": "haystack/qdrant",
+      "title": "Qdrant",
+      "versions": {
+        "haystack-ai": "3.5.0",
+        "qdrant-haystack": "14.0.0",
+        "qdrant-client": "1.20.0"
+      },
+      "rejected": {},
+      "storage_changes": {},
+      "skipped_reason": null
+    }
+  ],
+  "results": [
+    {
+      "case": {
+        "id": "eq-string",
+        "group": "equality",
+        "filter": {
+          "field": "tag",
+          "op": "==",
+          "value": "x"
+        },
+        "why": "Baseline. Every store should agree."
+      },
+      "reference": {
+        "ids": [
+          "a"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "a"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [
+            "a"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "a"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "ne-missing-field",
+        "group": "equality",
+        "filter": {
+          "field": "tag",
+          "op": "!=",
+          "value": "x"
+        },
+        "why": "Does != match documents where the field is missing or null? Frameworks disagree on this."
+      },
+      "reference": {
+        "ids": [
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "eq-none",
+        "group": "equality",
+        "filter": {
+          "field": "tag",
+          "op": "==",
+          "value": null
+        },
+        "why": "Is \"field is null\" the same as \"field is missing\"? Some stores cannot store null at all."
+      },
+      "reference": {
+        "ids": [
+          "c",
+          "d",
+          "e"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": null,
+          "error_type": "ChromaDocumentStoreFilterError",
+          "error_message": "Invalid 'metadata filter' : Expected where operand value to be a str, int, float, bool, or list of those type, got None",
+          "explicit_error": true,
+          "verdict": "explicit_error"
+        },
+        "haystack/qdrant": {
+          "ids": null,
+          "error_type": "FilterError",
+          "error_message": "'field' or 'value' not found for '=='",
+          "explicit_error": true,
+          "verdict": "explicit_error"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "eq-int-vs-float",
+        "group": "equality",
+        "filter": {
+          "field": "n",
+          "op": "==",
+          "value": 2
+        },
+        "why": "Stored 2.0, queried 2. Typed payloads may treat int and float as different."
+      },
+      "reference": {
+        "ids": [
+          "b"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "b"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [
+            "b"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "b"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "eq-bool-vs-int",
+        "group": "equality",
+        "filter": {
+          "field": "flag",
+          "op": "==",
+          "value": 1
+        },
+        "why": "In Python True == 1. Should a filter inherit that?"
+      },
+      "reference": {
+        "ids": [
+          "a"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "a"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "different"
+        },
+        "haystack/qdrant": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "different"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "eq-int-vs-bool",
+        "group": "equality",
+        "filter": {
+          "field": "n",
+          "op": "==",
+          "value": true
+        },
+        "why": "Mirror of the previous case."
+      },
+      "reference": {
+        "ids": [
+          "a"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "a"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "different"
+        },
+        "haystack/qdrant": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "different"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "in-list",
+        "group": "membership",
+        "filter": {
+          "field": "tag",
+          "op": "in",
+          "value": [
+            "x",
+            "y"
+          ]
+        },
+        "why": "Baseline for in."
+      },
+      "reference": {
+        "ids": [
+          "a",
+          "b"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "a",
+            "b"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [
+            "a",
+            "b"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "a",
+            "b"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "not-in-missing-field",
+        "group": "membership",
+        "filter": {
+          "field": "tag",
+          "op": "not in",
+          "value": [
+            "x"
+          ]
+        },
+        "why": "Same missing-field question as !=."
+      },
+      "reference": {
+        "ids": [
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "in-empty-list",
+        "group": "membership",
+        "filter": {
+          "field": "tag",
+          "op": "in",
+          "value": []
+        },
+        "why": "Empty in should match nothing. A naive translation produces \"no constraint\" and returns everything."
+      },
+      "reference": {
+        "ids": [],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": null,
+          "error_type": "ChromaDocumentStoreFilterError",
+          "error_message": "Invalid 'metadata filter' : Expected where operand value to be a non-empty list, and all values to be of the same type got []",
+          "explicit_error": true,
+          "verdict": "explicit_error"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "different"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "not-in-empty-list",
+        "group": "membership",
+        "filter": {
+          "field": "tag",
+          "op": "not in",
+          "value": []
+        },
+        "why": "Empty not in should match everything, including documents without the field."
+      },
+      "reference": {
+        "ids": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": null,
+          "error_type": "ChromaDocumentStoreFilterError",
+          "error_message": "Invalid 'metadata filter' : Expected where operand value to be a non-empty list, and all values to be of the same type got []",
+          "explicit_error": true,
+          "verdict": "explicit_error"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "in-non-list",
+        "group": "membership",
+        "filter": {
+          "field": "tag",
+          "op": "in",
+          "value": "x"
+        },
+        "why": "Malformed input. A clear error is the best answer."
+      },
+      "reference": {
+        "ids": null,
+        "error_type": "FilterError",
+        "error_message": "Filter value must be a `list` when using operator 'in' or 'not in', received type '<class 'str'>'",
+        "explicit_error": true
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": null,
+          "error_type": "FilterError",
+          "error_message": "Value for 'in' must be a list",
+          "explicit_error": true,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": null,
+          "error_type": "ChromaDocumentStoreFilterError",
+          "error_message": "Invalid 'metadata filter' : Expected operand value to be an list for operator $in, got x",
+          "explicit_error": true,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": null,
+          "error_type": "FilterError",
+          "error_message": "Value x is not a list",
+          "explicit_error": true,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "gt-number",
+        "group": "range",
+        "filter": {
+          "field": "n",
+          "op": ">",
+          "value": 1
+        },
+        "why": "Baseline for ranges across int and float values."
+      },
+      "reference": {
+        "ids": [
+          "b",
+          "c"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "b",
+            "c"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [
+            "b",
+            "c"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "b",
+            "c"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "gte-number",
+        "group": "range",
+        "filter": {
+          "field": "n",
+          "op": ">=",
+          "value": 2
+        },
+        "why": "Boundary on a value stored as float (2.0)."
+      },
+      "reference": {
+        "ids": [
+          "b",
+          "c"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "b",
+            "c"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [
+            "b",
+            "c"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "b",
+            "c"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "gt-none",
+        "group": "range",
+        "filter": {
+          "field": "n",
+          "op": ">",
+          "value": null
+        },
+        "why": "Comparing with null. Error, or match nothing?"
+      },
+      "reference": {
+        "ids": [],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": null,
+          "error_type": "ChromaDocumentStoreFilterError",
+          "error_message": "Invalid 'metadata filter' : Expected operand value to be an int or a float for operator $gt, got None",
+          "explicit_error": true,
+          "verdict": "explicit_error"
+        },
+        "haystack/qdrant": {
+          "ids": null,
+          "error_type": "FilterError",
+          "error_message": "'field' or 'value' not found for '>'",
+          "explicit_error": true,
+          "verdict": "explicit_error"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "gt-plain-string",
+        "group": "range",
+        "filter": {
+          "field": "name",
+          "op": ">",
+          "value": "b"
+        },
+        "why": "Plain strings are not orderable in some frameworks; others compare alphabetically."
+      },
+      "reference": {
+        "ids": null,
+        "error_type": "FilterError",
+        "error_message": "Can't compare strings using operators '>', '>=', '<', '<='. Strings are only comparable if they are ISO formatted dates.",
+        "explicit_error": true
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "answers_when_ref_refuses"
+        },
+        "haystack/chroma": {
+          "ids": null,
+          "error_type": "ChromaDocumentStoreFilterError",
+          "error_message": "Invalid 'metadata filter' : Expected operand value to be an int or a float for operator $gt, got b",
+          "explicit_error": true,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": null,
+          "error_type": "FilterError",
+          "error_message": "Value b is not an int or float or datetime string",
+          "explicit_error": true,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "gt-date",
+        "group": "range",
+        "filter": {
+          "field": "date",
+          "op": ">",
+          "value": "2024-06-01"
+        },
+        "why": "ISO date strings. Some stores only order numbers."
+      },
+      "reference": {
+        "ids": [
+          "e"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": null,
+          "error_type": "ChromaDocumentStoreFilterError",
+          "error_message": "Invalid 'metadata filter' : Expected operand value to be an int or a float for operator $gt, got 2024-06-01",
+          "explicit_error": true,
+          "verdict": "explicit_error"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "eq-date-timezone",
+        "group": "range",
+        "filter": {
+          "field": "date",
+          "op": "==",
+          "value": "2025-01-01T00:00:00+00:00"
+        },
+        "why": "Same instant, one string has a timezone and one does not."
+      },
+      "reference": {
+        "ids": [
+          "e"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "different"
+        },
+        "haystack/chroma": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "different"
+        },
+        "haystack/qdrant": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "different"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "and-basic",
+        "group": "logic",
+        "filter": {
+          "op": "AND",
+          "conditions": [
+            {
+              "field": "n",
+              "op": ">",
+              "value": 1
+            },
+            {
+              "field": "tag",
+              "op": "==",
+              "value": "y"
+            }
+          ]
+        },
+        "why": "Baseline for AND."
+      },
+      "reference": {
+        "ids": [
+          "b"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "b"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [
+            "b"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "b"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "or-basic",
+        "group": "logic",
+        "filter": {
+          "op": "OR",
+          "conditions": [
+            {
+              "field": "tag",
+              "op": "==",
+              "value": "x"
+            },
+            {
+              "field": "n",
+              "op": ">",
+              "value": 2
+            }
+          ]
+        },
+        "why": "Baseline for OR."
+      },
+      "reference": {
+        "ids": [
+          "a",
+          "c"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "a",
+            "c"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [
+            "a",
+            "c"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "a",
+            "c"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "not-semantics",
+        "group": "logic",
+        "filter": {
+          "op": "NOT",
+          "conditions": [
+            {
+              "field": "n",
+              "op": ">=",
+              "value": 2
+            },
+            {
+              "field": "tag",
+              "op": "==",
+              "value": "y"
+            }
+          ]
+        },
+        "why": "NOT with several conditions means not (A and B), not \"neither A nor B\"."
+      },
+      "reference": {
+        "ids": [
+          "a",
+          "c",
+          "d",
+          "e"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "a",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": null,
+          "error_type": "ChromaDocumentStoreFilterError",
+          "error_message": "Unknown operator NOT",
+          "explicit_error": true,
+          "verdict": "explicit_error"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "a",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "and-empty",
+        "group": "logic",
+        "filter": {
+          "op": "AND",
+          "conditions": []
+        },
+        "why": "By convention an empty AND is true (matches everything)."
+      },
+      "reference": {
+        "ids": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": null,
+          "error_type": "IndexError",
+          "error_message": "list index out of range",
+          "explicit_error": false,
+          "verdict": "unexpected_error"
+        },
+        "haystack/qdrant": {
+          "ids": null,
+          "error_type": "FilterError",
+          "error_message": "'conditions' not found for 'AND'",
+          "explicit_error": true,
+          "verdict": "explicit_error"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "or-empty",
+        "group": "logic",
+        "filter": {
+          "op": "OR",
+          "conditions": []
+        },
+        "why": "By convention an empty OR is false (matches nothing)."
+      },
+      "reference": {
+        "ids": [],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": null,
+          "error_type": "IndexError",
+          "error_message": "list index out of range",
+          "explicit_error": false,
+          "verdict": "unexpected_error"
+        },
+        "haystack/qdrant": {
+          "ids": null,
+          "error_type": "FilterError",
+          "error_message": "'conditions' not found for 'OR'",
+          "explicit_error": true,
+          "verdict": "explicit_error"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "nested-logic",
+        "group": "logic",
+        "filter": {
+          "op": "OR",
+          "conditions": [
+            {
+              "op": "AND",
+              "conditions": [
+                {
+                  "field": "tag",
+                  "op": "==",
+                  "value": "x"
+                },
+                {
+                  "field": "flag",
+                  "op": "==",
+                  "value": true
+                }
+              ]
+            },
+            {
+              "field": "name",
+              "op": "==",
+              "value": "dave"
+            }
+          ]
+        },
+        "why": "Logic inside logic."
+      },
+      "reference": {
+        "ids": [
+          "a",
+          "d"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [
+            "a",
+            "d"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/chroma": {
+          "ids": [
+            "a",
+            "d"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "a",
+            "d"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    },
+    {
+      "case": {
+        "id": "nested-key",
+        "group": "nested",
+        "filter": {
+          "field": "nested.k",
+          "op": "==",
+          "value": 1
+        },
+        "why": "Dotted path into a nested dict. Some stores flatten or drop nested values."
+      },
+      "reference": {
+        "ids": [
+          "e"
+        ],
+        "error_type": null,
+        "error_message": null,
+        "explicit_error": false
+      },
+      "targets": {
+        "haystack/faiss": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "different"
+        },
+        "haystack/chroma": {
+          "ids": [],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "different"
+        },
+        "haystack/qdrant": {
+          "ids": [
+            "e"
+          ],
+          "error_type": null,
+          "error_message": null,
+          "explicit_error": false,
+          "verdict": "same"
+        }
+      }
+    }
+  ]
+}
