@@ -348,3 +348,5 @@ class Haystack(QdrantAdapter):
         from haystack.errors import FilterError
 
         return isinstance(exc, FilterError)
+
+# Temporary comment for verifying Qdrant change selection on a draft pull request.
