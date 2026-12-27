@@ -4,6 +4,19 @@ Compare metadata filters across Haystack stores with `filter-diff run`. Add `--c
 
 Run `filter-diff run --suite all --check --targets haystack/faiss` for the original catalog and all 20 migrated kit tests. The default target selection stays local. See the [setup and pytest guide](docs/PHASE1.md), [case inventory](docs/CASE_INVENTORY.md) and [seven-store results](docs/PHASE1_RESULTS.md).
 
+## Review a pull request
+
+Install from a trusted checkout in a disposable Python 3.14 environment. Reviews require a local Linux Docker engine even for embedded targets. The trusted CLI builds the pinned worker image on first use. Run untrusted reviews on disposable runners.
+
+```bash
+python -m pip install -r ci/review.txt
+python -m pip install --no-deps .
+filter-diff review --base HEAD^ --head HEAD --scope local
+python scripts/verify_review.py --out report/review-proof
+```
+
+Omit `--scope local` to include affected Docker targets. The CLI distinguishes unchanged failures and fixes (0), regressions (1), incomplete evidence (2) and manual review (3). The [review guide](docs/PHASE3.md) covers source verification, approved exceptions, reruns and the read-only advisory workflow. See [measured results](docs/PHASE3_RESULTS.md) for the six test PRs.
+
 ## Compare Qdrant clients
 
 Run one catalog through Haystack, LangChain and the native Python SDK. The comparison measures a complete metadata scan separately from filtered top-2 vector retrieval. LangChain has no matching scan API. Every path uses synthetic data, fixed vectors and its own collections.

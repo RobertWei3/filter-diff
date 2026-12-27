@@ -19,6 +19,7 @@ from filter_diff.cases import CATALOG, SUITES, CaseFileError, load_suite
 from filter_diff.matrix_report import write_reports
 from filter_diff.portability import OPERATIONS, REGISTRY, run_matrix
 from filter_diff.report import render_markdown
+from filter_diff.review import command as review
 from filter_diff.runner import run, source_revision, to_jsonable
 from filter_diff.services import handle_termination
 
@@ -50,7 +51,10 @@ def main(argv: list[str] | None = None) -> int:
             help="enforce expected_ids and write junit.xml",
         )
     sub.add_parser("targets", help="list available targets")
+    review.register(sub)
     args = parser.parse_args(argv)
+    if args.command == "review":
+        return review.main(args)
     if args.command == "targets":
         print(f"{REFERENCE.key}  (reference)")
         for key in TARGETS:
