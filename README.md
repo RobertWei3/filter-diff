@@ -4,6 +4,23 @@ Compare metadata filters across Haystack stores with `filter-diff run`. Add `--c
 
 Run `filter-diff run --suite all --check --targets haystack/faiss` for the original catalog and all 20 migrated kit tests. The default target selection stays local. See the [setup and pytest guide](docs/PHASE1.md), [case inventory](docs/CASE_INVENTORY.md) and [seven-store results](docs/PHASE1_RESULTS.md).
 
+## Compare Qdrant clients
+
+Run one catalog through Haystack, LangChain and the native Python SDK. The comparison measures a complete metadata scan separately from filtered top-2 vector retrieval. LangChain has no matching scan API. Every path uses synthetic data, fixed vectors and its own collections.
+
+```bash
+python -m pip install -e ".[compare,dev]"
+export HAYSTACK_TELEMETRY_ENABLED=false
+filter-diff targets
+filter-diff compare --backend qdrant --mode local --case nested-key --check
+filter-diff run --targets langchain/qdrant --out report/langchain
+filter-diff compare --backend qdrant --mode all --suite all --check --out report/phase2/full
+```
+
+The last command requires local Docker. On the [measured versions](docs/PHASE2_RESULTS.md) it exits 1 with 212 passes and 18 contract failures. The reports distinguish refusals from silently incorrect IDs. No external embedding service or database credentials are needed.
+
+See the [comparison guide](docs/PHASE2.md), [adapter guide](docs/ADAPTER_GUIDE.md) and [investigation notes](docs/PHASE2_FINDINGS.md). Existing Haystack-only `run` commands keep the Phase 1 reference and report format.
+
 ## Historical investigation — FAISSDocumentStore ignores nested metadata in filters
 
 | | |

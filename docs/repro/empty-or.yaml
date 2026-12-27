@@ -1,0 +1,6 @@
+documents:
+  - {id: one, meta: {tag: x}}
+cases:
+  - id: empty-or
+    filter: {op: OR, conditions: []}
+    expected_ids: []

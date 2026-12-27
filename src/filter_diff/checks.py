@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import Literal
@@ -77,6 +78,15 @@ def markdown(checks: list[Check]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def xml_report(suite: ET.Element) -> str:
+    """Keep forbidden XML 1.0 characters visible as escapes in names and messages."""
+    return re.sub(
+        r"[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]",
+        lambda match: match[0].encode("unicode_escape").decode("ascii"),
+        ET.tostring(suite, encoding="unicode"),
+    )
+
+
 def junit(checks: list[Check]) -> str:
     suite = ET.Element(
         "testsuite",
@@ -89,4 +99,4 @@ def junit(checks: list[Check]) -> str:
         test = ET.SubElement(suite, "testcase", classname=c.target, name=c.case)
         if c.status != "pass":
             ET.SubElement(test, c.status, message=c.message)
-    return ET.tostring(suite, encoding="unicode")
+    return xml_report(suite)

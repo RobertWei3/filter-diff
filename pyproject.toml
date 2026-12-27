@@ -16,13 +16,17 @@ haystack = ["haystack-ai>=2.9"]
 faiss = ["faiss-haystack"]
 chroma = ["chroma-haystack"]
 qdrant = ["qdrant-haystack"]
+native = ["qdrant-client>=1.15.1,<2"]
+langchain = ["langchain-qdrant>=1.1,<2"]
+compare = ["qdrant-haystack>=14", "langchain-qdrant>=1.1,<2", "qdrant-client>=1.19.1,<2"]
 pgvector = ["pgvector-haystack"]
 elasticsearch = ["elasticsearch-haystack"]
 opensearch = ["opensearch-haystack"]
 weaviate = ["weaviate-haystack"]
 all = ["haystack-ai>=2.9", "faiss-haystack", "chroma-haystack", "qdrant-haystack",
-       "pgvector-haystack", "elasticsearch-haystack", "opensearch-haystack", "weaviate-haystack"]
-dev = ["pytest>=8"]
+       "pgvector-haystack", "elasticsearch-haystack", "opensearch-haystack", "weaviate-haystack",
+       "langchain-qdrant>=1.1,<2", "qdrant-client>=1.19.1,<2"]
+dev = ["pytest>=8", "ruff>=0.9"]
 
 [project.scripts]
 filter-diff = "filter_diff.cli:main"

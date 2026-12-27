@@ -1,4 +1,4 @@
-"""Disposable Docker services for the Haystack integration tests."""
+"""Disposable Docker services for integration tests."""
 
 from __future__ import annotations
 
@@ -23,6 +23,14 @@ class Service:
     health_path: str = ""
 
 
+QDRANT = Service(
+    "qdrant/qdrant:v1.20.0@sha256:9bfc89f9914fc14876a88c05270685921a55b8877b254a98bcc1cc2f0a424cd2",
+    (6333,),
+    ("QDRANT__TELEMETRY_DISABLED=true",),
+    "/readyz",
+)
+
+# Default services of the Phase 1 Docker-only targets.
 SERVICES = {
     "pgvector": Service(
         "pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
@@ -88,7 +96,7 @@ def handle_termination():
 
 class Sandbox:
     def __init__(self, backend: str):
-        self.service = SERVICES[backend]
+        self.service = QDRANT if backend == "qdrant" else SERVICES[backend]
         self.name = f"filter-diff-{backend}-{uuid.uuid4().hex}"
         self.password = secrets.token_urlsafe(24)
         self.ports: dict[int, int] = {}

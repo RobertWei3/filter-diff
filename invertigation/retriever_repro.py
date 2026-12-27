@@ -66,12 +66,12 @@ def run(kind: str, init_filters=None, runtime_filters=None, policy: FilterPolicy
 
 
 CASES = [
-    ("control: run-time year == 2024 (top-level)", dict(runtime_filters=YEAR_2024)),
-    ("1. run-time   author.team == legal", dict(runtime_filters=TEAM_LEGAL)),
-    ("1. run-time   author.team != legal", dict(runtime_filters=NOT_LEGAL)),
-    ("2. init-time  author.team == legal", dict(init_filters=TEAM_LEGAL)),
+    ("control: run-time year == 2024 (top-level)", {"runtime_filters": YEAR_2024}),
+    ("1. run-time   author.team == legal", {"runtime_filters": TEAM_LEGAL}),
+    ("1. run-time   author.team != legal", {"runtime_filters": NOT_LEGAL}),
+    ("2. init-time  author.team == legal", {"init_filters": TEAM_LEGAL}),
     ("3. merge: init year == 2024 + run-time team == legal",
-     dict(init_filters=YEAR_2024, runtime_filters=TEAM_LEGAL, policy=FilterPolicy.MERGE)),
+     {"init_filters": YEAR_2024, "runtime_filters": TEAM_LEGAL, "policy": FilterPolicy.MERGE}),
 ]
 
 

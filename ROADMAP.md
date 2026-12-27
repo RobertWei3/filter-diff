@@ -2,7 +2,7 @@
 
 Build a tool that can reproduce a storage bug locally, explain which operation changed, and check the same behavior on a pull request. Start with Haystack metadata filters. Expand to other frameworks only where the operation and its expected result can be defined precisely.
 
-**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phases 2–5 are proposals. A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
+**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phase 2 implementation and verification complete. See the [six-path results](docs/PHASE2_RESULTS.md) and [comparison guide](docs/PHASE2.md). Phases 3–5 are proposals. A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
 
 | Phase | User-visible outcome | Evidence required to close |
 | --- | --- | --- |
@@ -86,6 +86,8 @@ Use a local clone of `haystack-core-integrations`. Export each integration's sou
 5. **Publish an adapter guide.** Document the smallest implementation needed, how to declare unsupported operations, and how to run contract tests against a fake and a real store. Add a second backend only after this path works end to end.
 
 **Exit tests** — Produce a six-row report covering three clients in two modes. Every row runs a positive and a negative control through at least one comparable operation. Mark an unavailable scan as inapplicable. Inject a broken field mapping into one test adapter and show that only that path diverges. Repeat a run with different collection names and obtain the same logical results. No external embedding call is required.
+
+**Acceptance evidence** — Two complete CLI runs used 48 distinct collections. Each run covered 230 applicable assertions, 210 exploratory observations and 88 unavailable LangChain scan cells. All six paths passed the positive and negative controls. The 18 failed assertions remain visible in [the results](docs/PHASE2_RESULTS.md). A test-only LangChain mapping fault changed exactly one vector result. Three report formats agreed, including incomplete coverage tests. Concurrent and interrupted services were checked separately. See [adapter contracts](docs/ADAPTER_GUIDE.md) and [reproduction steps](docs/PHASE2.md).
 
 ## Phase 3 — Review pull requests
 

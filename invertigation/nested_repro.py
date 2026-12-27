@@ -66,7 +66,7 @@ def main():
         ref, got = reference[name], faiss[name]
         same = ref == got
         mismatches += not same
-        print(f"{name:30} {str(ref):32} {str(got):32} {'OK' if same else 'MISMATCH'}")
+        print(f"{name:30} {ref!s:32} {got!s:32} {'OK' if same else 'MISMATCH'}")
     print()
     print(f"{mismatches} of {len(CASES)} cases differ from the reference.")
 
