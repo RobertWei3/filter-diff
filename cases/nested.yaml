@@ -1,0 +1,28 @@
+documents:
+  - {id: search_3, meta: {author: {team: search, level: 3}}}
+  - {id: infra_1, meta: {author: {team: infra, level: 1}}}
+  - {id: search_1_berlin, meta: {author: {team: search, level: 1, address: {city: Berlin}}}}
+  - {id: no_team, meta: {author: {level: 2}}}
+  - {id: no_author, meta: {other: value}}
+cases:
+  - id: nested-eq
+    filter: &team {field: author.team, op: "==", value: search}
+    expected_ids: [search_3, search_1_berlin]
+  - id: nested-ne
+    filter: {field: author.team, op: "!=", value: search}
+    expected_ids: [infra_1, no_team, no_author]
+  - id: nested-in
+    filter: {field: author.team, op: in, value: [infra, sales]}
+    expected_ids: [infra_1]
+  - id: nested-not-in
+    filter: {field: author.team, op: not in, value: [search]}
+    expected_ids: [infra_1, no_team, no_author]
+  - id: nested-gt
+    filter: {field: author.level, op: ">", value: 1}
+    expected_ids: [search_3, no_team]
+  - id: nested-eq-3-levels
+    filter: {field: author.address.city, op: "==", value: Berlin}
+    expected_ids: [search_1_berlin]
+  - id: nested-and
+    filter: {op: AND, conditions: [*team, {field: author.level, op: "==", value: 1}]}
+    expected_ids: [search_1_berlin]

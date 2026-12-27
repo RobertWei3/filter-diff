@@ -23,6 +23,7 @@ class Case:
     group: str
     filter: dict[str, Any]
     why: str = ""
+    expected_ids: frozenset[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,8 @@ class Outcome:
     error_type: str | None = None
     error_message: str | None = None
     explicit_error: bool = False  # the framework's own "I can't do that" error
+
+    stage: str = "query"
 
     @property
     def ok(self) -> bool:

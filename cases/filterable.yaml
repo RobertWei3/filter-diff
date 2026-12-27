@@ -1,0 +1,76 @@
+# Stable logical IDs for the three groups of six Haystack filterable documents.
+documents:
+  - id: foo0
+    meta: {name: name_0, page: "100", chapter: intro, number: 2, date: "1969-07-21T20:17:40"}
+  - id: bar0
+    meta: {name: name_0, page: "123", chapter: abstract, number: -2, date: "1972-12-11T19:54:58"}
+  - id: foobar0
+    meta: {name: name_0, page: "90", chapter: conclusion, number: -10, date: "1989-11-09T17:53:00"}
+  - {id: missing0, meta: {name: name_0, no_embedding: true, chapter: conclusion}}
+  - {id: zeros0, meta: {name: zeros_doc}}
+  - {id: ones0, meta: {name: ones_doc}}
+  - id: foo1
+    meta: {name: name_1, page: "100", chapter: intro, number: 2, date: "1969-07-21T20:17:40"}
+  - id: bar1
+    meta: {name: name_1, page: "123", chapter: abstract, number: -2, date: "1972-12-11T19:54:58"}
+  - id: foobar1
+    meta: {name: name_1, page: "90", chapter: conclusion, number: -10, date: "1989-11-09T17:53:00"}
+  - {id: missing1, meta: {name: name_1, no_embedding: true, chapter: conclusion}}
+  - {id: zeros1, meta: {name: zeros_doc}}
+  - {id: ones1, meta: {name: ones_doc}}
+  - id: foo2
+    meta: {name: name_2, page: "100", chapter: intro, number: 2, date: "1969-07-21T20:17:40"}
+  - id: bar2
+    meta: {name: name_2, page: "123", chapter: abstract, number: -2, date: "1972-12-11T19:54:58"}
+  - id: foobar2
+    meta: {name: name_2, page: "90", chapter: conclusion, number: -10, date: "1989-11-09T17:53:00"}
+  - {id: missing2, meta: {name: name_2, no_embedding: true, chapter: conclusion}}
+  - {id: zeros2, meta: {name: zeros_doc}}
+  - {id: ones2, meta: {name: ones_doc}}
+cases:
+  - id: draft-in-empty-list
+    filter: {field: number, op: in, value: []}
+    expected_ids: []
+  - id: draft-not-in-empty-list
+    filter: {field: number, op: not in, value: []}
+    expected_ids: &all
+      [foo0, bar0, foobar0, missing0, zeros0, ones0, foo1, bar1, foobar1, missing1, zeros1, ones1,
+       foo2, bar2, foobar2, missing2, zeros2, ones2]
+  - id: draft-and-empty
+    filter: {op: AND, conditions: []}
+    expected_ids: *all
+  - id: draft-or-empty
+    filter: {op: OR, conditions: []}
+    expected_ids: []
+  - id: draft-not-empty
+    filter: {op: NOT, conditions: []}
+    expected_ids: []
+  - id: or-with-nested-and
+    filter:
+      op: OR
+      conditions:
+        - op: AND
+          conditions: &pair
+            - &two {field: number, op: "==", value: 2}
+            - {field: name, op: "==", value: name_0}
+        - &abstract {field: chapter, op: "==", value: abstract}
+    expected_ids: [foo0, bar0, bar1, bar2]
+  - id: not-with-nested-or
+    filter:
+      op: NOT
+      conditions:
+        - {op: OR, conditions: [{field: chapter, op: "==", value: intro}, *abstract]}
+    expected_ids: [foobar0, missing0, zeros0, ones0, foobar1, missing1, zeros1, ones1, foobar2, missing2, zeros2, ones2]
+  - id: strong-comparison-equal
+    filter: *two
+    expected_ids: [foo0, foo1, foo2]
+  - id: strong-and-operator
+    filter: {op: AND, conditions: *pair}
+    expected_ids: [foo0]
+  - id: strong-not-operator
+    filter: {op: NOT, conditions: *pair}
+    expected_ids: [bar0, foobar0, missing0, zeros0, ones0, foo1, bar1, foobar1, missing1, zeros1, ones1,
+                   foo2, bar2, foobar2, missing2, zeros2, ones2]
+  - id: strong-comparison-less-than-with-iso-date
+    filter: {field: date, op: "<", value: "1972-12-11T19:54:58"}
+    expected_ids: [foo0, foo1, foo2]

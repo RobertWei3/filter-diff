@@ -1,0 +1,12 @@
+# Keep incompatible shapes away from the regular nested fixture.
+documents:
+  - {id: search, meta: {author: {team: search}}}
+  - {id: string_author, meta: {author: search}}
+  - {id: empty_author, meta: {author: {}}}
+cases:
+  - id: nested-eq-odd-shapes
+    filter: {field: author.team, op: "==", value: search}
+    expected_ids: [search]
+  - id: nested-ne-odd-shapes
+    filter: {field: author.team, op: "!=", value: search}
+    expected_ids: [string_author, empty_author]

@@ -1,8 +1,14 @@
-# FAISSDocumentStore ignores nested metadata in filters
+# filter-diff
+
+Compare metadata filters across Haystack stores with `filter-diff run`. Add `--check` to enforce explicit expected IDs and write JUnit results alongside Markdown and JSON. See the [five-phase roadmap and historical replay instructions](ROADMAP.md).
+
+Run `filter-diff run --suite all --check --targets haystack/faiss` for the original catalog and all 20 migrated kit tests. The default target selection stays local. See the [setup and pytest guide](docs/PHASE1.md), [case inventory](docs/CASE_INVENTORY.md) and [seven-store results](docs/PHASE1_RESULTS.md).
+
+## Historical investigation — FAISSDocumentStore ignores nested metadata in filters
 
 | | |
 |---|---|
-| **Status** | Reported, awaiting maintainer feedback |
+| **Status** | Fix verified at [2c67c4d9e](https://github.com/deepset-ai/haystack-core-integrations/pull/4397) |
 | **Upstream issue** | [deepset-ai/haystack-core-integrations#4378](https://github.com/deepset-ai/haystack-core-integrations/issues/4378) |
 | **Component** | `faiss-haystack` (`FAISSDocumentStore`, `FAISSEmbeddingRetriever`) |
 | **Affected versions** | `faiss-haystack` 3.1.1 and `main` as of [`52ed2a7`](https://github.com/deepset-ai/haystack-core-integrations/commit/52ed2a7ec9af706f09cbcd0fd0d07aeb5c686724) (2026-12-01) |
@@ -42,7 +48,7 @@ or interrupted by a `None`, string, list or empty-dict value. Both stores treat 
 Minimal example (also posted in the issue):
 
 ```bash
-OMP_NUM_THREADS=1 python investigations/haystack-4378-faiss-nested-meta/issue_repro.py
+OMP_NUM_THREADS=1 python invertigation/issue_repro.py
 ```
 
 ```
@@ -140,5 +146,5 @@ macOS, Python 3.14.8, `haystack-ai` 3.5.0, `faiss-haystack` 3.1.1, `faiss-cpu` 1
 # from the filter-diff repo root
 source .venv/bin/activate
 pip install -e ".[all]"
-OMP_NUM_THREADS=1 python investigations/haystack-4378-faiss-nested-meta/<script>.py
+OMP_NUM_THREADS=1 python invertigation/<script>.py
 ```

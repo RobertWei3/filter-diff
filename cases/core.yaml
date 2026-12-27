@@ -6,8 +6,8 @@
 # Field names are metadata keys; dots address nested keys ("nested.k").
 #
 # Each adapter translates these into its framework's own syntax.
-# The expected result is NOT written here: it comes from running the
-# framework's reference implementation (e.g. Haystack's InMemoryDocumentStore).
+# Every case runs against the live reference. Only cases with expected_ids
+# are enforced by --check. An empty list explicitly requires zero matches.
 
 documents:
   - id: a
@@ -24,6 +24,7 @@ documents:
 cases:
   # ---------- equality ----------
   - id: eq-string
+    expected_ids: [a]
     group: equality
     filter: {field: tag, op: "==", value: x}
     why: Baseline. Every store should agree.
@@ -65,6 +66,7 @@ cases:
     why: Same missing-field question as !=.
 
   - id: in-empty-list
+    expected_ids: []
     group: membership
     filter: {field: tag, op: in, value: []}
     why: Empty in should match nothing. A naive translation produces "no constraint" and returns everything.
@@ -147,6 +149,7 @@ cases:
 
   # ---------- nested fields ----------
   - id: nested-key
+    expected_ids: [e]
     group: nested
     filter: {field: nested.k, op: "==", value: 1}
     why: Dotted path into a nested dict. Some stores flatten or drop nested values.

@@ -25,6 +25,8 @@ def _ref_cell(o: Outcome) -> str:
 
 
 def _target_cell(ref: Outcome, o: Outcome, v: Verdict) -> str:
+    if ref.stage == "setup":
+        return "reference unavailable"
     if v is Verdict.SAME:
         return v.symbol
     if v is Verdict.DIFFERENT:
@@ -57,10 +59,20 @@ def render_markdown(rr: RunResult) -> str:
     out.append("| target | packages |\n|---|---|")
     for t in [rr.reference, *rr.targets]:
         pkgs = ", ".join(f"{k} {v}" for k, v in t.versions.items())
-        out.append(f"| {t.title} | {pkgs} |")
+        if t.source_revision:
+            pkgs += f", source `{t.source_revision}`"
+        if t.server_version:
+            pkgs += f", server {t.server_version.replace('|', ' / ')}"
+        out.append(f"| {t.title} ({t.mode}) | {pkgs} |")
     out.append("")
 
-    skipped = [t for t in rr.targets if t.skipped_reason]
+    skipped = [t for t in [rr.reference, *rr.targets] if t.skipped_reason]
+    for t in rr.targets:
+        if t.limitations:
+            out.append(f"**{t.title} limitations** (all selected cases still run)\n")
+            for feature, reason in t.limitations.items():
+                out.append(f"- `{feature}` — {reason}")
+            out.append("")
     if skipped:
         out.append("**Skipped targets:** " + "; ".join(f"{t.title} ({t.skipped_reason})" for t in skipped) + "\n")
 
@@ -102,7 +114,7 @@ def render_markdown(rr: RunResult) -> str:
         for doc_id, changes in t.storage_changes.items():
             out.append(f"- `{doc_id}`: " + "; ".join(changes.values()))
         out.append("")
-    if not any_change:
+    if not any_change and not skipped:
         out.append("Every target stored every document unchanged.\n")
 
     out.append("## Details\n")
