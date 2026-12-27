@@ -183,7 +183,10 @@ def test_job_summary_always_runs_read_only():
     workflow = yaml.load(source.read_text(), Loader=yaml.BaseLoader)
     assert workflow["permissions"] == {"contents": "read"}
     assert "pull_request_target" not in workflow["on"]
-    assert {"pull_request", "workflow_call", "schedule"} <= workflow["on"].keys()
+    assert set(workflow["on"]) == {"pull_request", "workflow_call"}
+    matrix = yaml.load(source.with_name("matrix.yml").read_text(), Loader=yaml.BaseLoader)
+    assert set(matrix["on"]) == {"schedule", "workflow_dispatch"}
+    assert matrix["jobs"]["matrix"]["uses"] == "./.github/workflows/review.yml"
     assert workflow["jobs"]["summary"]["if"] == "always()"
     assert workflow["concurrency"]["cancel-in-progress"] == "true"
     steps = workflow["jobs"]["compare"]["steps"]

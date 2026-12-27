@@ -42,4 +42,38 @@ Both the existing development environment and the locked environment passed all 
 
 After independent review, regression tests cover unavailable required operations on both sides, contradictory capability declarations, connection failures, invalid inputs on empty diffs and surviving child processes on timeout. A same-SHA dependency sweep with the alternate SDK and the local positive control ran eight cells, including seven unchanged outcomes and one unavailable scan. It requested manual review with exit 3.
 
-The reusable workflow, advisory summary and artifact upload were not dispatched on GitHub. The scheduled jobs still need hosted timing and runner feedback. The workflow remains advisory pending hosted validation. Protect the trusted workflow definition separately from the proposed code. All measurements above are local. See [the guide](PHASE3.md) for setup and replay.
+## Hosted manual verification
+
+[GitHub Actions run 52183940687](https://github.com/RobertWei3/filter-diff/actions/runs/52183940687) ran on 2026-12-27 UTC via `workflow_dispatch` on `main`. It compared `13c6738` to `6d9d8ea` in full scope. The run took 8 min 59 s, including 343.95 s for the comparison. All 132 unit tests and three live isolation tests passed.
+
+The [comparison](https://github.com/RobertWei3/filter-diff/actions/runs/52183940687/job/161367712380) failed with exit 2. All 792 decisions matched the local stable matrix by identity. There were 637 unchanged, 61 pre-existing, 88 inapplicable, six incomplete and zero new regressions. Both revisions rejected `string_author` on Elasticsearch, OpenSearch and Weaviate for `nested-eq-odd-shapes` and `nested-ne-odd-shapes`. That revision had no independent scalar scan. Its original evidence remains incomplete.
+
+The [job summary](https://github.com/RobertWei3/filter-diff/actions/runs/52183940687#summary-161370824243) rendered the replay command and six write errors. The [artifact](https://github.com/RobertWei3/filter-diff/actions/runs/52183940687/artifacts/18006052191) has a 14-day retention period. Its ZIP SHA-256 was `01a7d0b11ebe4a55cc9dff845f26959801b62ae695e5a1f002533ae43313368e`. Rescoring `base.json` and `head.json` reproduced every row in `results.json`. Regenerating `report.md` reproduced the downloaded Markdown. The 793 entries in `junit.xml` included the gate, six errors, zero failures and 150 skips.
+
+The original `Publish advisory` step returned 1 after writing the report because it also checked the comparison status. The follow-up workflow separates these steps, pins a Node 24 artifact downloader with strict digest checking and prints `--repo .` for replay from the subject checkout. For the archived report, replace `--repo subject` with `--repo .` when running from that root.
+
+Local revalidation passed 136 unit tests in each of the locked and development environments. The revised publication step preserved the downloaded report and exited 0. The separate check exited 2. A fresh Docker run of the same revision pair took 245.011 s and reproduced all 792 hosted decisions, including the six incomplete cases.
+
+The revised workflow has only been tested locally. Pull requests, scheduled runs and external workflow calls were outside this manual dispatch. Protect the trusted workflow definition separately from the proposed code. See [the guide](PHASE3.md) for setup and replay.
+
+## Workflow split and mixed mapping checks
+
+The first hosted artifact remains the baseline for the follow-up. The same pair of revisions ran locally with the updated controller and the unchanged 44-case catalog. Each revision still attempted the mixed write on the three mapped servers. The secondary query used an independent index containing the rejected document with its original scalar metadata. The controller verified both read-backs and scored both native replies against the original case. These results describe two disjoint indexes. They do not establish support for mixed mappings in one index.
+
+| Target | `author.team == search` | `author.team != search` |
+|---|---|---|
+| Elasticsearch | `search` | `empty_author`, `string_author` |
+| OpenSearch | `search` | `empty_author`, `string_author` |
+| Weaviate | Object scan raised a query error. Scalar scan returned an extra `string_author`. | Object scan raised a query error. Scalar scan missed `string_author`. |
+
+The first full rerun took 247.857 s. Exactly the six previously incomplete cells changed. Four scans passed on both revisions and two had matching failures. Weaviate reported that nested property filtering was disabled. Its scalar results disagree with the YAML contract on both revisions. Reproduce with `filter-diff review --base 13c6738 --head 6d9d8ea --scope full --case nested-ne-odd-shapes` and repeat with `nested-eq-odd-shapes`. Inspect `mapping_probes` before attributing the scalar behavior to the integration or server.
+
+The complete comparison contained 641 unchanged, 63 pre-existing, 88 inapplicable, zero incomplete and zero new regressions. It returned 3 for changes to coverage and dependency inputs. The 786 unaffected decisions matched the downloaded artifact. The CLI retained the original case digest. Rescoring both sides reproduced all 792 decisions and the generated Markdown and JUnit reports.
+
+After independent review, the installed wheel passed the three live isolation checks. Six synthetic PRs and their replays ran 12 jobs with a median of 4.701 s and a maximum of 5.329 s. The actual comparison and publication scripts ran locally on documentation, regression and absent-dependency inputs. The regression remained visible as an advisory block and the missing dependency failed the check with exit 2. These checks exercise scripts locally. The split workflows have not run on GitHub.
+
+The full weekly sweep used `6d9d8ea` on both sides with qdrant-client 1.20.0 and 1.21.0. No other dependency pin changed. It ran for 248.085 s and requested dependency review with exit 3. The final evaluator rescored the saved observations after review. All 792 decisions matched the stable comparison.
+
+The independent review reproduced a wrapped transport failure that could be mistaken for a pre-existing query error. The revised evaluator checks both indexes for wrapped connection failures and timeouts. Identical `DocumentStoreError` responses containing `Deadline Exceeded` now give exit 2. Additional tests verify full mixed-write acceptance, subsequent capability loss, a failed scalar control despite a correct primary scan, worsening partial results, stable comparison of random index names and preservation of invalid mapping diagnostics. The reviewer reran 92 focused tests. The development environment, locked environment and fresh wheel installation each passed 186 unit tests. Ruff, actionlint and the installed CLI smoke check passed.
+
+The final wheel ran the manual comparison script locally in 251.575 s. It reproduced all 792 decisions above, with the installed harness digest matching both sides. The advisory script accepted the review request (CLI exit 3), published the full summary and returned 0. JUnit contained 793 entries including the gate, with zero errors, zero failures and 152 advisory skips (63 pre-existing failures, 88 inapplicable operations and one review request). All six mapped cases ran on both revisions. No owned test containers remained.

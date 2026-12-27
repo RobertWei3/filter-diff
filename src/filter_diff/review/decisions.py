@@ -5,11 +5,13 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from copy import deepcopy
 from datetime import date
 
 import yaml
 
 from filter_diff.portability import OPERATIONS, PAGE, QUERY, REGISTRY, TOP_K, assess
+from filter_diff.review import mapped
 from filter_diff.review.plan import ALL, MATRIX
 from filter_diff.services import QDRANT, SERVICES
 
@@ -48,12 +50,17 @@ def required(datasets, targets):
     }
 
 
-def legacy_rows(key, runs):
+def legacy_rows(key, runs, datasets=None):
     for name, run in runs.items():
         info = run["targets"][0]
         if info["key"] != key.rsplit("/", 1)[0]:
             raise ValueError("Wrong store")
         checks = {c["case"]: c for c in run["checks"]}
+        mapping = mapped.required(key, name)
+        if mapping:
+            dataset = datasets[name]
+            combined, parts = mapped.combine(key, dataset, run["mapping_probes"])
+            by_case = dict(zip((c.id for c in dataset.cases), combined["queries"], strict=True))
         missing = sorted(
             doc
             for side in (info, run["reference"])
@@ -63,6 +70,13 @@ def legacy_rows(key, runs):
         for result in run["results"]:
             case = result["case"]
             row = dict(result["targets"].get(info["key"], {}))
+            if mapping:
+                if any(row[k] != v for k, v in by_case[case["id"]].items()):
+                    raise ValueError("Inconsistent partitioned scan")
+                row["partitions"] = parts[case["id"]]
+                row["mixed_write"] = "conflict" if run["mapping_probes"]["mixed"]["rejected"] else "accepted"
+                if any(p.get("missing_ids") or p.get("extra_ids") for p in row["partitions"].values()):
+                    row["violations"] = ["partition_ids"]
             check = checks.get(case["id"])
             if check and check["status"] == "error":
                 row.update(status="error", error_message=check["message"])
@@ -117,6 +131,23 @@ def matrix_rows(data, config):
         yield row, info
 
 
+def unavailable(query):
+    """Integrations can wrap transport failures in store-level exceptions."""
+    if query["error_type"] in INFRASTRUCTURE:
+        return True
+    message = query.get("error_message") or ""
+    return bool(
+        re.search(
+            r"deadline[_ ]exceeded|timed? ?out|connection (?:refused|reset|aborted|closed)|"
+            r"failed to connect|unable to connect|statuscode\.unavailable|transport is closing|"
+            r"network is unreachable|no route to host|connectionerror|connecterror|"
+            r"connectiontimeout|socket closed|connectionfailure|temporarily unavailable",
+            message,
+            re.IGNORECASE,
+        )
+    )
+
+
 def normalize(row, info, case, dataset):
     status = row["status"]
     if status not in {"pass", "failure", "observed", "error", "inapplicable"}:
@@ -135,16 +166,21 @@ def normalize(row, info, case, dataset):
         "stage",
         "violations",
         "metadata_changes",
+        "partitions",
+        "mixed_write",
         "reason",
         "scores",
     )
     outcome = {k: row[k] for k in fields if row.get(k) is not None}
     outcome["expected_ids"] = expected
     if row["target"] == "haystack/weaviate/docker" and outcome.get("error_message"):
-        # The random index and shard identifiers differ even for identical queries.
-        outcome["error_message"] = re.sub(
-            r"\bfd[0-9a-f]{32}(?:_[A-Za-z0-9]+)?\b", "<index>", outcome["error_message"]
-        )
+        # Preserve the raw probes while comparing stable query errors on both indexes.
+        outcome = deepcopy(outcome)
+        for part in (outcome, *outcome.get("partitions", {}).values()):
+            if part.get("error_message"):
+                part["error_message"] = re.sub(
+                    r"\bfd[0-9a-f]{32}(?:_[A-Za-z0-9]+)?\b", "<index>", part["error_message"], flags=re.IGNORECASE
+                )
     if status in ("error", "inapplicable"):
         return outcome
     if row["target"].endswith("/docker"):
@@ -154,7 +190,9 @@ def normalize(row, info, case, dataset):
             raise ValueError("Unverified server")
     if row.get("error_type"):
         outcome["status"] = "observed" if expected is None else "failure"
-        if row["error_type"] in INFRASTRUCTURE:
+        if unavailable(row) or any(
+            part["error_type"] and unavailable(part) for part in row.get("partitions", {}).values()
+        ):
             outcome["status"] = "error"
         return outcome
     if not isinstance(row.get("ids"), list) or not all(isinstance(i, str) for i in row["ids"]):
@@ -182,7 +220,7 @@ def validate(data, config, datasets, sha):
     if "matrix" in data:
         rows.extend(matrix_rows(data["matrix"], config))
     for key, runs in data["legacy"].items():
-        rows.extend(legacy_rows(key, runs))
+        rows.extend(legacy_rows(key, runs, datasets))
     for row, info in rows:
         key = identity(row)
         if key in results or key not in cases:
@@ -197,6 +235,10 @@ def classify(before, after):
     old, new = before["status"], after["status"]
     if "error" in (old, new):
         return "incomplete"
+    if before.get("mixed_write") == "accepted" and after.get("mixed_write") == "conflict":
+        return "capability_lost"
+    if before.get("mixed_write") == "conflict" and after.get("mixed_write") == "accepted" and new == "pass":
+        return "review"
     if old != "inapplicable" and new == "inapplicable":
         return "capability_lost"
     if old == "inapplicable":
@@ -208,7 +250,9 @@ def classify(before, after):
             return "pre_existing"
 
         def wrong_ids(outcome):
-            return sum(len(outcome.get(k) or []) for k in ("missing_ids", "extra_ids"))
+            # A failed scan can still have independently verified hits on its sibling index.
+            parts = outcome["partitions"].values() if "partitions" in outcome else (outcome,)
+            return sum(len(part.get(k) or []) for part in parts for k in ("missing_ids", "extra_ids"))
 
         if wrong_ids(after) > wrong_ids(before):
             return "worsened"

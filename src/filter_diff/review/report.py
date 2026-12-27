@@ -43,6 +43,19 @@ def outcome(row):
     return text(row["status"] + " " + str(row.get("ids", row.get("error_type", row.get("reason", ""))))[:140])
 
 
+def partition_summary(outcome):
+    if "partitions" not in outcome:
+        return ""
+    details = [f"Mixed write {outcome['mixed_write']}"]
+    for name, part in outcome["partitions"].items():
+        if part["error_type"]:
+            result = part["error_type"]
+        else:
+            result = f"IDs {part['ids']}, missing {part.get('missing_ids')}, extra {part.get('extra_ids')}"
+        details.append(f"{name}: {result}")
+    return " / ".join(details)
+
+
 def markdown(data):
     lines = [
         "# filter-diff review",
@@ -59,6 +72,16 @@ def markdown(data):
         "",
         "## Replay",
         "",
+    ]
+    if "--head-site " in data["replay"]:
+        lines.extend([
+            (
+                "Prepare the trusted alternate site-packages directory at the indicated path first. "
+                "Use the head dependency versions in `results.json`."
+            ),
+            "",
+        ])
+    lines += [
         "```sh",
         data["replay"],
         "```",
@@ -77,6 +100,26 @@ def markdown(data):
             f"| {row['decision']} | {target} | {op} | {text(dataset)}/{text(case)} | "
             f"{outcome(row['base'])} | {outcome(after)} | {impact} | {text(note)[:250]} |"
         )
+    mapped = [row for row in data["results"] if "partitions" in row["head"] or "partitions" in row["base"]]
+    if mapped:
+        lines += [
+            "",
+            "## Mixed mapping evidence",
+            "",
+            (
+                "The mixed write must succeed or reject only `string_author` with a verified mapping conflict. "
+                "A fresh scalar index must store that document. Both indexes run the original filter. "
+                "See `mapping_probes` in each revision for the native write errors and read-back."
+            ),
+            "",
+            "| Target | Case | Base | Head |",
+            "|---|---|---|---|",
+        ]
+        for row in mapped:
+            lines.append(
+                f"| {row['target']} | {text(row['case'])} | {text(partition_summary(row['base']))} "
+                f"| {text(partition_summary(row['head']))} |"
+            )
     return "\n".join(lines) + "\n"
 
 
@@ -97,6 +140,10 @@ def junit(data):
             ET.SubElement(test, "error", message=decision).text = json.dumps(row)
         elif decision in {"review", "excepted", "inapplicable", "pre_existing"}:
             ET.SubElement(test, "skipped", message=decision)
+        if "partitions" in row["head"]:
+            ET.SubElement(test, "system-err").text = json.dumps(
+                {side: row[side].get("partitions") for side in ("base", "head")}
+            )
         ET.SubElement(test, "system-out").text = decision
     suite.attrib.update(
         tests=str(len(suite)),

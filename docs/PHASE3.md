@@ -36,6 +36,16 @@ The worker receives synthetic documents, deterministic vectors, neutral filters 
 
 This boundary protects the evaluator and stored evidence. It cannot prove that arbitrary Python honestly reported each internal SDK call. Treat trace contents as claims from the subject. Trust the Docker host, kernel, dependency sources and the workflow definition. Use an independently pinned trusted workflow or repository rules for enforcement. A workflow a contributor can rewrite in the same PR is not a trustworthy approval authority.
 
+## Mixed author mappings
+
+The `odd` fixture contains object, scalar and empty-object values for `author`. The three mapped Haystack stores declare a mixed-type limitation. On Elasticsearch, OpenSearch and Weaviate the trusted review still attempts the original write in order, reads back the index and runs every selected filter. It also writes the original scalar document to a fresh index and runs the same filters there.
+
+When the mixed write rejects the scalar, the reviewer verifies the pinned backend's document ID, field and type-conflict diagnostic. It requires that single rejection, zero in the scalar index and exact metadata for every document across the two disjoint read-backs. An unrecognized rejection, incomplete read-back, duplicate ID or hit from the wrong index invalidates the evidence. Inspect `legacy[target].odd.mapping_probes` in each revision for raw writes, reads and native queries. If mapping validation fails, inspect `base-invalid-mapping.json` or `head-invalid-mapping.json`. These files cannot serve as baselines.
+
+A backend may eventually accept all three documents together. In that case the full native scan supplies the result. The scalar control still has to pass independently. Gaining mixed-write support with correct results requests review. Losing support blocks approval.
+
+Each scan checks both partitions and compares the full set of returned IDs with the unchanged YAML. No code evaluates a filter on returned documents. The report shows whether the mixed write succeeded and lists both queries. It makes no claim that one index can store mixed types. A query exception remains a failure, with the other index's IDs and mismatches visible in `partitions`. Infrastructure errors take precedence. Phase 1 single-store runs continue to expose the original single-index write limitation.
+
 ## Decisions
 
 | Exit | Meaning |
@@ -68,8 +78,16 @@ The UTC date is inclusive. Only the matching new failure can be excepted. An exp
 
 ## Actions
 
-[The workflow](../.github/workflows/review.yml) handles pull requests, manual runs, a nightly full comparison against the previous commit and a weekly dependency sweep on the same source. It also exposes `workflow_call`. External callers should pin the workflow to a reviewed commit and set `harness-repository` to the trusted filter-diff repository and `harness-sha` to its full commit ID. The subject is the caller repository. The default harness for this repository comes from the base SHA. Bootstrap needs a trusted commit containing Phase 3. A PR introducing the workflow on an older base cannot use its own harness to approve itself. The job fails closed if the trusted lock is missing. Every relevant run first executes the trusted unit suite, then exercises local targets against both revisions.
+| Workflow | Trigger | Purpose |
+|---|---|---|
+| [CI](../.github/workflows/ci.yml) | Push and pull request | Build and install the proposed wheel, check dependencies and packaged resources, run Ruff, unit tests and live isolation tests. |
+| [Regression Review](../.github/workflows/review.yml) | Pull request or reusable call | Compare affected targets against the trusted base and publish the advisory summary. |
+| [Full Compatibility Matrix](../.github/workflows/matrix.yml) | Manual, daily at 02:13 UTC and Sundays at 05:43 UTC | Compare all targets with the previous commit. The separate Sunday sweep compares two SDK versions on the same commit. |
 
-The stable **filter-diff summary** job runs even for documentation and failed setup. It reads artifacts on a separate hosted runner and never executes the subject. Advisory mode publishes exit 1 and 3 without failing the workflow. Exit 2 and missing jobs fail the check. The comparison and summary jobs remain advisory during hosted validation. Only the trusted controller creates artifacts. The summary job treats the Markdown as data. Superseded PR runs cancel. No secrets, write permission, PR comments or cloud checks are used. Keep credentialed checks in a separate trusted workflow.
+In Actions, select **Full Compatibility Matrix → Run workflow** for the full check. The matrix calls the same reusable comparison jobs as PR reviews. Its event selects full scope. CI runs in separate disposable jobs with no credentials persisted. Use the CI quality job as the required check in repository rules. Branch protection is configured separately.
+
+External callers should pin `review.yml` to a reviewed commit and set `harness-repository` to the trusted filter-diff repository and `harness-sha` to its full commit ID. The subject is the caller repository. The default harness for a PR comes from the base SHA. Bootstrap needs a trusted commit containing Phase 3. A PR introducing the workflow on an older base cannot use its own harness to approve itself. The comparison fails closed if the trusted lock is missing.
+
+The stable **filter-diff summary** job runs even for documentation and failed setup. It reads artifacts on a separate hosted runner and never executes the subject. Advisory mode publishes exit 1 and 3 without failing the workflow. Exit 2 and missing jobs fail the check. Summary publication and the comparison status are separate steps. A missing report or failed artifact digest check prevents publication of the report body. A valid report is published even when the comparison is incomplete. The workflow sets `FILTER_DIFF_REPLAY_REPO=.` so the replay command can run from the reviewed repository root. This setting affects only the printed command. Only the trusted controller creates artifacts. The summary job treats the Markdown as data. Superseded PR runs cancel. No secrets, write permission, PR comments or cloud checks are used. Keep credentialed checks in a separate trusted workflow.
 
 Run `python -m pytest -q tests/live_review_isolation.py` for the real container boundary and timeout probes. Run `python scripts/verify_review.py --out report/review-proof` from a trusted checkout with the CLI on PATH. The verifier creates a synthetic bare repository inside the new evidence directory and checks every scenario twice. See [measured results](PHASE3_RESULTS.md).

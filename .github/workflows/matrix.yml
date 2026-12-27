@@ -1,0 +1,16 @@
+name: Full Compatibility Matrix
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 2 * * *'
+    - cron: '43 5 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    uses: ./.github/workflows/review.yml
+    with:
+      dependency-sweep: ${{ github.event.schedule == '43 5 * * 0' }}

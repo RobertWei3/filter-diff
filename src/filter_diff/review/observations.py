@@ -15,7 +15,7 @@ from filter_diff import checks, portability, runner
 from filter_diff.adapters.haystack import REFERENCE, TARGETS
 from filter_diff.compare import meta_changes
 from filter_diff.model import Outcome
-from filter_diff.review import isolation
+from filter_diff.review import isolation, mapped
 from filter_diff.review.plan import MATRIX
 
 TRACE = {
@@ -262,11 +262,16 @@ def collect(root, roots, config, datasets, sha, image, versions):
     for key in config["targets"]:
         _, backend, mode = key.split("/")
         with isolation.database(backend if mode == "docker" else None, image, deadline) as (network, server):
+            inputs_by_name = fixtures.copy()
+            if "odd" in fixtures and mapped.required(key, "odd"):
+                control = inputs_by_name[mapped.CONTROL] = inputs(datasets["odd"])
+                control["documents"] = [doc for doc in control["documents"] if doc["id"] == mapped.SCALAR]
+                control["vectors"] = {mapped.SCALAR: control["vectors"][mapped.SCALAR]}
             request = {
                 "roots": roots,
                 "nonce": secrets.token_hex(16),
                 "target": key,
-                "datasets": fixtures,
+                "datasets": inputs_by_name,
                 "ports": server.service.ports if server else [],
                 "password": server.password if backend == "pgvector" else None,
             }
@@ -276,11 +281,20 @@ def collect(root, roots, config, datasets, sha, image, versions):
             reply = isolation.decode(output)
             validate_reply(reply, request, tree)
             data["imports"].update(reply["imports"])
-            for name, record in reply["observations"].items():
+            for name, dataset in datasets.items():
+                record = reply["observations"][name]
                 if key in MATRIX:
-                    matrix_target(data["matrix"], key, datasets[name], name, record, server, versions)
+                    matrix_target(data["matrix"], key, dataset, name, record, server, versions)
                 else:
-                    data["legacy"].setdefault(key, {})[name] = legacy(
-                        key, datasets[name], record, server, versions
-                    )
+                    probes = None
+                    if mapped.required(key, name):
+                        probes = {"mixed": record, "scalar": reply["observations"][mapped.CONTROL]}
+                        try:
+                            record, _ = mapped.combine(key, dataset, probes)
+                        except (ValueError, TypeError, AttributeError, KeyError) as exc:
+                            raise mapped.InvalidMapping(key, probes, exc) from exc
+                    run = legacy(key, dataset, record, server, versions)
+                    if probes:
+                        run["mapping_probes"] = probes
+                    data["legacy"].setdefault(key, {})[name] = run
     return data

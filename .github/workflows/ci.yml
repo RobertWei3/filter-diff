@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Package, unit tests and isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HAYSTACK_TELEMETRY_ENABLED: 'false'
+      ANONYMIZED_TELEMETRY: 'False'
+      LANGSMITH_TRACING: 'false'
+      LANGCHAIN_TRACING_V2: 'false'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - name: Build and install the wheel
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels" .
+          .venv/bin/python -m pip install --only-binary=:all: -r ci/review.txt "$RUNNER_TEMP"/wheels/filter_diff-*.whl
+          .venv/bin/python -m pip check
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+      - name: Verify the installed CLI and packaged inputs
+        working-directory: ${{ runner.temp }}
+        run: |
+          filter-diff review --help
+          python -I - <<'PY'
+          from filter_diff.cases import load_suite
+          from filter_diff.review.isolation import HERE
+          assert sum(len(d.cases) for d in load_suite("all").values()) == 44
+          for name in ("Dockerfile", "review.txt", "worker.py"):
+              assert (HERE / name).is_file(), name
+          PY
+      - name: Lint and run unit tests
+        run: |
+          ruff check .
+          python -m pytest -q
+      - name: Verify Docker evidence isolation
+        run: python -m pytest -q tests/live_review_isolation.py

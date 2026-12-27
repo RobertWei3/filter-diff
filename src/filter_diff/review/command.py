@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import platform
 import shlex
 import subprocess
@@ -17,7 +18,7 @@ import yaml
 
 from filter_diff.cases import CATALOG, SUITES, load_suite
 from filter_diff.portability import PAGE, QUERY, TOP_K, harness_digest
-from filter_diff.review import decisions, isolation, observations, plan, report
+from filter_diff.review import decisions, isolation, mapped, observations, plan, report
 from filter_diff.services import handle_termination
 
 
@@ -43,7 +44,7 @@ def replay(args, data):
         "filter-diff",
         "review",
         "--repo",
-        str(args.repo),
+        os.environ.get("FILTER_DIFF_REPLAY_REPO") or str(args.repo),
         "--base",
         data.get("base", args.base),
         "--head",
@@ -112,6 +113,10 @@ def run_pair(args, data, out, datasets, hashes):
                 raw = observations.collect(root, roots, config, datasets, sha, *runtime)
                 results[role] = decisions.validate(raw, config, datasets, sha)
                 (out / f"{role}.json").write_text(json.dumps(raw, ensure_ascii=False, allow_nan=False))
+        except mapped.InvalidMapping as exc:
+            diagnostic = out / f"{role}-invalid-mapping.json"
+            diagnostic.write_text(json.dumps(exc.evidence, allow_nan=False))
+            data["errors"].append(f"{role}: {exc}. See {diagnostic.name}")
         except (
             OSError,
             RuntimeError,

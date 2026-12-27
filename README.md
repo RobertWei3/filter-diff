@@ -15,7 +15,7 @@ filter-diff review --base HEAD^ --head HEAD --scope local
 python scripts/verify_review.py --out report/review-proof
 ```
 
-Omit `--scope local` to include affected Docker targets. The CLI distinguishes unchanged failures and fixes (0), regressions (1), incomplete evidence (2) and manual review (3). The [review guide](docs/PHASE3.md) covers source verification, approved exceptions, reruns and the read-only advisory workflow. See [measured results](docs/PHASE3_RESULTS.md) for the six test PRs.
+Omit `--scope local` to include affected Docker targets. The CLI distinguishes unchanged failures and fixes (0), regressions (1), incomplete evidence (2) and manual review (3). The [review guide](docs/PHASE3.md) covers source verification, approved exceptions, reruns and the three Actions workflows. CI tests the installed wheel on pushes and PRs. Regression Review compares affected targets on PRs. Run Full Compatibility Matrix manually or on its schedule to check all targets. See [measured results](docs/PHASE3_RESULTS.md) for the six test PRs.
 
 ## Compare Qdrant clients
 
