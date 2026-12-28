@@ -51,6 +51,12 @@ def fixture(repo):
     snapshot("initial", None, files)
     snapshot("clean", "initial", {ADAPTER: good + b"\n# No semantic change.\n"})
     snapshot("broken", "initial", {ADAPTER: broken})
+    ignored = good.replace(
+        b"for p in scroll(self.client, self.collection, condition)]",
+        b"for p in scroll(self.client, self.collection, None)]",
+    )
+    assert ignored != good
+    snapshot("ignore-filter", "initial", {ADAPTER: ignored})
     # The live isolation test keeps the real adapter fault while replacing subject-side scoring.
     evaluator = "src/filter_diff/portability.py"
     snapshot(

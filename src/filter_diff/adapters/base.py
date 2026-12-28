@@ -55,7 +55,9 @@ class Target(ABC):
         try:
             native = self.translate(neutral_filter)
             stage = "query"
-            ids = self.query(native)
+            ids = list(self.query(native))
+            if len(set(ids)) != len(ids):
+                raise ValueError(f"Duplicate scan IDs: {ids}")
         except Exception as exc:  # noqa: BLE001 - we want to record every failure
             return Outcome(
                 stage=stage,

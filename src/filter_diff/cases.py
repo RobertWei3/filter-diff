@@ -83,7 +83,7 @@ if not CATALOG.is_dir():
     CATALOG = Path(__file__).resolve().parents[2] / "cases"
 
 KIT = ("nested", "odd", "filterable")
-SUITES = {"core": ("core",), "kit": KIT, "all": ("core", *KIT)}
+SUITES = {"core": ("core",), "kit": KIT, "all": ("core", *KIT), "generated": ("generated",)}
 
 
 def load_suite(suite: str, custom: Path | None = None, case_id: str | None = None) -> dict[str, CaseFile]:

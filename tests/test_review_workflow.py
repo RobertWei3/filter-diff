@@ -218,3 +218,50 @@ def test_compare_script_requires_matching_artifacts(
     assert (result.returncode == 0) == success
     if code == 2:
         assert b"Comparison incomplete" in result.stdout and result.returncode == 2
+
+
+@pytest.mark.parametrize(
+    ("supported", "scope", "seeds"),
+    [(False, "auto", None), (True, "auto", 4), (True, "full", 64)],
+)
+def test_bootstrap_uses_only_the_trusted_cli(tmp_path, jobs, supported, scope, seeds):
+    import sys
+
+    step = next(
+        s for s in jobs["compare"]["steps"] if s.get("name") == "Compare revisions"
+    )
+    bin_dir = tmp_path / ".venv/bin"
+    bin_dir.mkdir(parents=True)
+    (bin_dir / "python").symlink_to(sys.executable)
+    help_text = "review --behaviors" if supported else "review --base"
+    cli = bin_dir / "filter-diff"
+    cli.write_text(f"""#!/bin/bash
+if [[ "$2" == --help ]]; then echo '{help_text}'; exit 0; fi
+echo "$@" > args
+mkdir evidence
+echo '{{"targets":[],"exit_code":0,"errors":[]}}' > evidence/results.json
+echo results > evidence/report.md
+echo tests > evidence/junit.xml
+""")
+    cli.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-eo", "pipefail", "-c", step["run"]],
+        cwd=tmp_path,
+        env=dict(
+            os.environ,
+            BASE="a",
+            HEAD_REV="b",
+            SCOPE=scope,
+            SWEEP="false",
+            **step["env"],
+        ),
+        timeout=10,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    args = shlex.split((tmp_path / "args").read_text())
+    assert ("--behaviors" in args) == supported
+    assert ("::warning::" in result.stdout) == (not supported)
+    if supported:
+        assert args[args.index("--behaviors") + 1] == str(seeds)

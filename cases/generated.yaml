@@ -1,0 +1,9 @@
+documents:
+  - id: d0
+    meta: {level: 0}
+cases:
+  - id: reduced-ignore-filter-1
+    group: generated
+    filter: {field: level, op: "==", value: 2}
+    expected_ids: []
+    why: Seed 1 minimized against the ignore-filter mutant. An unrelated document must not match.

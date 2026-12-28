@@ -48,7 +48,7 @@ def plan(paths, scope):
             continue
         if (
             path.startswith(
-                ("cases/", "tests/", ".github/", ".filter-diff/", "scripts/", "src/filter_diff/review/")
+                ("cases/", "tests/", ".github/", ".filter-diff/", "scripts/", "src/filter_diff/review/", "src/filter_diff/behaviors/")
             )
             or "/tests/" in path
             or name

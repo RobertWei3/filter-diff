@@ -13,7 +13,9 @@ from pathlib import Path
 
 from filter_diff import checks, portability, runner
 from filter_diff.adapters.haystack import REFERENCE, TARGETS
-from filter_diff.compare import meta_changes
+from filter_diff.behaviors import evaluate, generate
+from filter_diff.behaviors import plan as behaviors
+from filter_diff.compare import _strict_equal, meta_changes
 from filter_diff.model import Outcome
 from filter_diff.review import isolation, mapped
 from filter_diff.review.plan import MATRIX
@@ -193,8 +195,12 @@ def matrix_target(matrix, key, dataset, name, record, server, versions):
         fields(point, ("point_id", "payload", "vector"))
         meta = point["payload"].get(cls.prefix[:-1]) if cls.prefix else point["payload"]
         changes = meta_changes(doc.meta, meta) if isinstance(meta, dict) else {"*": "Missing metadata"}
-        if point["vector"] != vectors[doc.id]:
-            changes["$vector"] = "Stored vector differs from input"
+        namespace = evaluate.HAYSTACK_NAMESPACE if cls.prefix == "meta." else uuid.NAMESPACE_URL
+        wanted = str(uuid.uuid5(namespace, doc.id))
+        if point["point_id"] != wanted:
+            changes["$point_id"] = f"{wanted} -> {point['point_id']!r}"
+        if not _strict_equal(point["vector"], vectors[doc.id]):
+            changes["$vector"] = f"{vectors[doc.id]!r} -> {point['vector']!r}"
         if changes:
             fixture["storage_changes"][doc.id] = changes
     queries = record["queries"]
@@ -229,10 +235,80 @@ def matrix_target(matrix, key, dataset, name, record, server, versions):
             matrix["results"].append(row)
 
 
-def collect(root, roots, config, datasets, sha, image, versions):
+def read_frames(output, payload, tree, records):
+    """Check the identity of each flushed result before accepting its observation."""
+    imports = {}
+    for line in output.splitlines():
+        frame = isolation.decode(line)
+        part = frame["observations"]
+        if not part or part.keys() - payload["datasets"].keys():
+            raise ValueError("Unexpected worker dataset")
+        validate_reply(frame, dict(payload, datasets=part), tree)
+        imports.update(frame["imports"])
+        for name, result in part.items():
+            if name == "behaviors":
+                seen = records.setdefault(name, {})
+                allowed = payload["datasets"][name]["experiments"]
+                if not result or result.keys() - allowed.keys() or seen.keys() & result.keys():
+                    raise ValueError("Duplicate or unknown experiment")
+                seen.update(result)
+            elif name in records:
+                raise ValueError("Duplicate worker dataset")
+            else:
+                records[name] = result
+    fields(records, payload["datasets"])
+    if "behaviors" in records:
+        fields(records["behaviors"], payload["datasets"]["behaviors"]["experiments"])
+    return {"observations": records, "imports": imports}
+
+
+def checkpoint(path, data):
+    if path:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, allow_nan=False))
+        tmp.replace(path)
+
+
+def reduce_failures(key, count, observations, submit):
+    """Execute shrink candidates in batches through the same isolated revision."""
+    from itertools import islice
+
+    reduced = {}
+    for spec in behaviors.probes(key, ["generated"], 1, count):
+        if not spec.case.startswith("seed-"):
+            continue
+        failure = evaluate.score(key, spec, observations[spec.key])
+        if failure["status"] != "failure":
+            continue
+        seed = int(spec.case.removeprefix("seed-"))
+        request = spec.request
+        candidates = generate.candidates(request["docs"], request["filter"])
+        options = {str(i): behaviors.generated(seed, docs, expr, request["action"])
+                   for i, (docs, expr) in enumerate(islice(candidates, 96))}
+        reply = submit({label: probe.request for label, probe in options.items()})
+        fields(reply, options)
+        for label, probe in options.items():
+            result = evaluate.score(key, probe, reply[label])
+            if generate.same_failure(failure, result):
+                reduced[spec.case] = {"input": probe.request, "expected_ids": probe.matches,
+                                      "raw": reply[label], "minimal": True, "attempts": int(label) + 1}
+                break
+        else:
+            replay = submit({"original": request})
+            fields(replay, ("original",))
+            if not generate.same_failure(failure, evaluate.score(key, spec, replay["original"])):
+                raise ValueError("Non-reproducible generated failure")
+            reduced[spec.case] = {"input": request, "expected_ids": spec.matches,
+                                  "raw": replay["original"], "minimal": False, "attempts": len(options)}
+    return reduced
+
+
+def collect(root, roots, config, datasets, sha, image, versions, *, partial=None):
     deadline = time.monotonic() + config["timeout"]
     tree = root / "tree"
     shutil.copyfile(isolation.HERE / "worker.py", root / "worker.py")
+    if config.get("behaviors"):
+        shutil.copyfile(isolation.HERE.parent / "behaviors/operations.py", root / "operations.py")
     if "src/filter_diff" not in roots:
         shutil.copytree(
             isolation.HERE.parent,
@@ -267,6 +343,11 @@ def collect(root, roots, config, datasets, sha, image, versions):
                 control = inputs_by_name[mapped.CONTROL] = inputs(datasets["odd"])
                 control["documents"] = [doc for doc in control["documents"] if doc["id"] == mapped.SCALAR]
                 control["vectors"] = {mapped.SCALAR: control["vectors"][mapped.SCALAR]}
+            if config.get("behaviors") and key in MATRIX:
+                inputs_by_name["behaviors"] = {"experiments": {
+                    p.key: p.request for p in behaviors.probes(key, behaviors.SUITES, 1, config["behaviors"])
+                    if not p.reason
+                }}
             request = {
                 "roots": roots,
                 "nonce": secrets.token_hex(16),
@@ -275,12 +356,32 @@ def collect(root, roots, config, datasets, sha, image, versions):
                 "ports": server.service.ports if server else [],
                 "password": server.password if backend == "pgvector" else None,
             }
-            output = isolation.container(
-                image, network, deadline, ["/input/worker.py"], tree=root, request=json.dumps(request).encode()
-            )
-            reply = isolation.decode(output)
-            validate_reply(reply, request, tree)
+            def submit(payload):
+                from contextlib import suppress
+
+                progress, records = bytearray(), {}
+                complete = False
+                try:
+                    output = isolation.container(
+                        image, network, deadline, ["/input/worker.py"], tree=root,
+                        request=json.dumps(payload).encode(), progress=progress,
+                    )
+                    reply = read_frames(output, payload, tree, records)
+                    # Keep all frames if normalization or mapping validation fails.
+                    checkpoint(partial, dict(data, pending={"target": payload["target"], "records": records}))
+                    complete = True
+                    return reply
+                finally:
+                    if not complete:
+                        if not records and progress:
+                            with suppress(ValueError, AttributeError, TypeError, KeyError):
+                                read_frames(progress, payload, tree, records)
+                        checkpoint(partial, dict(data, interrupted={"target": payload["target"], "records": records}))
+
+            reply = submit(request)
             data["imports"].update(reply["imports"])
+            if "behaviors" in inputs_by_name:
+                data.setdefault("behaviors", {})[key] = reply["observations"]["behaviors"]
             for name, dataset in datasets.items():
                 record = reply["observations"][name]
                 if key in MATRIX:
@@ -297,4 +398,14 @@ def collect(root, roots, config, datasets, sha, image, versions):
                     if probes:
                         run["mapping_probes"] = probes
                     data["legacy"].setdefault(key, {})[name] = run
+            checkpoint(partial, data)
+            if "behaviors" in inputs_by_name:
+                def shrink(experiments, request=request):
+                    payload = dict(request, nonce=secrets.token_hex(16),
+                                   datasets={"behaviors": {"experiments": experiments}})
+                    return submit(payload)["observations"]["behaviors"]
+
+                data.setdefault("reductions", {})[key] = reduce_failures(
+                    key, config["behaviors"], data["behaviors"][key], shrink)
+                checkpoint(partial, data)
     return data

@@ -55,12 +55,16 @@ LIMITS = (
 )
 
 
-def build(site=None):
-    """Only the trusted recipe and exact version pins enter the build context."""
+def lockfile():
     lock = HERE / "review.txt"
     if not lock.exists():
         lock = HERE.parents[2] / "ci/review.txt"
-    pins = dict(line.split("==") for line in lock.read_text().splitlines())
+    return lock
+
+
+def build(site=None):
+    """Only the trusted recipe and exact version pins enter the build context."""
+    pins = dict(line.split("==") for line in lockfile().read_text().splitlines())
     if site:
         installed = {
             d.name.lower().replace("_", "-"): d.version
@@ -80,6 +84,14 @@ def build(site=None):
     return image, pins
 
 
+def runtime(image):
+    """BuildKit attestations can change image IDs without changing executable layers."""
+    layers = json.loads(docker("image", "inspect", "--format", "{{json .RootFS.Layers}}", image))
+    if not layers or not isinstance(layers, list) or not all(re.fullmatch("sha256:[0-9a-f]{64}", k) for k in layers):
+        raise ValueError("Missing worker filesystem identity")
+    return layers
+
+
 def remaining(deadline):
     seconds = deadline - time.monotonic()
     if seconds <= 0:
@@ -87,7 +99,7 @@ def remaining(deadline):
     return seconds
 
 
-def capture(argv, request, timeout):
+def capture(argv, request, timeout, stdout=None):
     """Never stream child output to a runner command channel or an unbounded buffer."""
     deadline = time.monotonic() + timeout
     with tempfile.TemporaryFile() as source, selectors.DefaultSelector() as selector:
@@ -97,7 +109,7 @@ def capture(argv, request, timeout):
             argv, stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True
         ) as process:
             try:
-                stdout, stderr = bytearray(), bytearray()
+                stdout, stderr = bytearray() if stdout is None else stdout, bytearray()
                 selector.register(process.stdout, selectors.EVENT_READ, stdout)
                 selector.register(process.stderr, selectors.EVENT_READ, stderr)
                 while selector.get_map():
@@ -144,7 +156,7 @@ def owned(name):
             docker("rm", "--force", "--volumes", container, timeout=30)
 
 
-def container(image, network, deadline, command, *, tree=None, request=b""):
+def container(image, network, deadline, command, *, tree=None, request=b"", progress=None):
     name = "filter-diff-worker-" + uuid.uuid4().hex
     args = [
         "docker",
@@ -162,7 +174,9 @@ def container(image, network, deadline, command, *, tree=None, request=b""):
         args.extend(["--mount", f"type=bind,source={tree},target=/input,readonly"])
     args.extend([image, "python", "-I", "-B", *command])
     with owned(name):
-        return capture(args, request, remaining(deadline))
+        if progress is None:
+            return capture(args, request, remaining(deadline))
+        return capture(args, request, remaining(deadline), progress)
 
 
 PROBE = """

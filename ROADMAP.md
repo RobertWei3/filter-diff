@@ -2,7 +2,7 @@
 
 Build a tool that can reproduce a storage bug locally, explain which operation changed, and check the same behavior on a pull request. Start with Haystack metadata filters. Expand to other frameworks only where the operation and its expected result can be defined precisely.
 
-**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phase 2 implementation and verification complete. See the [six-path results](docs/PHASE2_RESULTS.md) and [comparison guide](docs/PHASE2.md). Phase 3 local exit tests complete. See the [review guide](docs/PHASE3.md) and [measured evidence](docs/PHASE3_RESULTS.md). The first manual GitHub Actions run flagged six incomplete cases. Local validation of the split workflows now covers all 792 cells with zero incomplete cases. Phases 4–5 are proposals. A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
+**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phase 2 implementation and verification complete. See the [six-path results](docs/PHASE2_RESULTS.md) and [comparison guide](docs/PHASE2.md). Phase 3 local exit tests complete. See the [review guide](docs/PHASE3.md) and [measured evidence](docs/PHASE3_RESULTS.md). The first manual GitHub Actions run flagged six incomplete cases. Local validation of the split workflows now covers all 792 cells with zero incomplete cases. Phase 4 local exit tests are documented in the [behavior guide](docs/PHASE4.md) and [measured results](docs/PHASE4_RESULTS.md). Phase 5 remains a proposal. A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
 
 | Phase | User-visible outcome | Evidence required to close |
 | --- | --- | --- |
@@ -125,6 +125,8 @@ Use a local clone of `haystack-core-integrations`. Export each integration's sou
 Start with count versus matched IDs. Add updates and deletions only on resources created for that test. Verify the expected matched set independently when possible. A consistently wrong filter can otherwise make every operation appear correct. For approximate retrieval, separate filter correctness from recall and avoid exact ordering requirements for ties.
 
 **Exit tests** — Demonstrate a failing example for each suite and a passing control. Reproduce a generated failure from its seed and promote the reduced case into the catalog. Show that the strengthened tests detect an implementation that ignores filters. Exclude invalid and equivalent mutants from the score with recorded reasons. Verify teardown after a forced assertion failure. Keep generated runs bounded for PRs and run larger searches on a schedule.
+
+**Local evidence** — The six Qdrant paths completed 494 positive checks, with 28 explicitly unavailable operations. Each suite has a negative control and replay. Seed 1 reduced to [one document and one comparison](cases/generated.yaml). All four viable mutants were killed on each path. A deliberately weak selection killed only two. The [verifier](scripts/verify_behaviors.py) checks the controls, artifacts, classifications and replays. The original 44-case suite remains unchanged.
 
 ## Phase 5 — Expand the ecosystem and publish compatibility evidence
 

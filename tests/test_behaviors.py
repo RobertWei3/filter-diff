@@ -1,0 +1,746 @@
+"""Controller invariants, negative controls, bounded replay and fail-closed evidence."""
+
+import json
+import shlex
+import uuid
+import xml.etree.ElementTree as ET
+from copy import deepcopy
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from filter_diff.adapters.haystack import HaystackTarget
+from filter_diff.behaviors import (
+    evaluate,
+    generate,
+    identity,
+    mutation,
+    operations,
+    plan,
+)
+from filter_diff.behaviors.command import FAULTS
+from filter_diff.cases import load_case_file, load_suite
+from filter_diff.cli import main
+from filter_diff.review import decisions, observations
+from filter_diff.runner import _prepare
+
+NATIVE = "native/qdrant/local"
+
+
+def probe(suite, case):
+    return next(p for p in plan.probes(NATIVE, [suite], 1, 1) if p.case == case)
+
+
+def record(spec, ids=None):
+    raw = {
+        "collection": "fd_" + uuid.uuid4().hex,
+        "condition": spec.request["filter"],
+        "before": [
+            {
+                "id": str(uuid.uuid5(uuid.NAMESPACE_URL, k)),
+                "payload": deepcopy(meta),
+                "vector": spec.request["vectors"][k],
+            }
+            for k, meta in spec.request["docs"].items()
+        ],
+    }
+    if ids is not None:
+
+        def sdk(expr):
+            if "conditions" in expr:
+                key = {"NOT": "must_not", "AND": "must", "OR": "should"}[expr["op"]]
+                return {key: [sdk(child) for child in expr["conditions"]]}
+            return {"must": [{"key": expr["field"], "match": {"value": expr["value"]}}]}
+
+        condition = sdk(spec.request["filter"])
+        raw.update(
+            ids=list(ids),
+            sdk_ids=list(ids),
+            sdk_completed=True,
+            condition=condition,
+            sdk_filters=[condition],
+            parameters=[{"collection": raw["collection"]}],
+        )
+        if spec.request["action"] == "vector":
+            raw["parameters"][0].update(
+                query=[1.0, 0.0, 0.0, 0.0],
+                limit=2,
+                exact=False if spec.case == "approximate" else None,
+            )
+            raw["scores"] = [spec.request["vectors"][i][0] for i in ids]
+        else:
+            raw["after"] = deepcopy(raw["before"])
+    return raw
+
+
+def test_storage_is_independent_of_query_pass_and_comparison_direction():
+    key = (NATIVE, "storage", "core", "read-back")
+    clean = {(NATIVE, "scan", "core", "eq-string"): {"status": "pass"}}
+    changed = {
+        **clean,
+        key: {"status": "failure", "changes": {"e": {"nested": "dropped"}}},
+    }
+
+    def compare(a, b):
+        return [r["decision"] for r in decisions.compare(a, b, {}, "2026-01-01")]
+
+    assert compare(clean, changed) == ["unchanged", "regression"]
+    assert compare(changed, changed) == ["unchanged", "pre_existing"]
+    assert compare(changed, clean) == ["unchanged", "fixed"]
+
+
+def test_duplicate_before_set_or_dict_and_extra_write(monkeypatch):
+    class Target(HaystackTarget):
+        key = title = "fake"
+
+        def setup(self, docs):
+            return {}
+
+        def query(self, native_filter):
+            return ["a", "a"]
+
+    target = Target()
+    result = target.run(plan.ACTIVE)
+    assert not result.ok and "Duplicate" in result.error_message
+    doc = SimpleNamespace(id="a", meta={})
+    target.store = SimpleNamespace(filter_documents=lambda: [doc, doc])
+    with pytest.raises(ValueError, match="Duplicate"):
+        target.read_back()
+    target.store = None
+    dataset = load_suite("core")["core"]
+    monkeypatch.setattr(
+        target,
+        "read_back",
+        lambda: {**{d.id: d.meta for d in dataset.documents}, "extra": {}},
+    )
+    assert "unexpected" in _prepare(target, dataset).storage_changes["extra"]["*"]
+
+
+@pytest.mark.parametrize("fault", ["loss", "extra", "duplicate", "nested", "unicode"])
+def test_storage_diagnostics(fault):
+    spec = probe("storage", "round-trip")
+    raw = record(spec)
+    points = raw["before"]
+    if fault == "loss":
+        points.pop()
+    elif fault == "extra":
+        points.append(dict(points[0], id="extra"))
+    elif fault == "duplicate":
+        points.append(points[0])
+    elif fault == "nested":
+        points[0]["payload"]["list"][1] = 0
+    else:
+        points[0]["payload"]["nested"]["more"][0]["name"] = "?"
+    result = evaluate.score(NATIVE, spec, raw)
+    assert result["status"] == "failure" and result["before"]
+    if fault == "nested":
+        assert result["before"] == [
+            {
+                "path": ["a", "payload", "list", 1],
+                "original": {"type": "bool", "value": False},
+                "stored": {"type": "int", "value": 0},
+            }
+        ]
+
+
+@pytest.mark.parametrize("action", ["update", "delete"])
+def test_full_postimage_including_nonmatches(action):
+    spec = probe("consistency", action + "-partial")
+    raw = record(spec)
+    raw.update(result="completed", after=deepcopy(raw["before"]))
+    if action == "delete":
+        raw["after"] = [raw["after"][i] for i in (1, 2, 4)]
+    else:
+        for i in (0, 3):
+            raw["after"][i]["payload"].update(plan.PATCH)
+    assert evaluate.score(NATIVE, spec, raw)["status"] == "pass"
+    raw["after"][0]["payload"].pop("details")
+    assert "after_storage" in evaluate.score(NATIVE, spec, raw)["violations"]
+
+
+@pytest.mark.parametrize(
+    "ids,ok",
+    [
+        ("da", True),
+        ("db", True),
+        ("ab", False),
+        ("dd", False),
+        ("dc", False),
+        ("dab", False),
+        ("ad", False),
+        ("", False),
+    ],
+)
+def test_tie_and_k_boundary(ids, ok):
+    spec = probe("retrieval", "tie")
+    assert (evaluate.score(NATIVE, spec, record(spec, ids))["status"] == "pass") == ok
+
+
+def test_bad_scores_and_approximate_recall():
+    spec = probe("retrieval", "runtime")
+    raw = record(spec, "dc")
+    raw["scores"][1] = 100
+    assert "score" in evaluate.score(NATIVE, spec, raw)["violations"]
+    approx = plan.Probe(
+        "retrieval",
+        "approximate",
+        dict(spec.request, policy="approximate"),
+        spec.matches,
+    )
+    for ids, status in [
+        ("", "pass"),
+        ("ca", "pass"),
+        ("e", "failure"),
+        ("ccc", "failure"),
+    ]:
+        raw = dict(record(approx, ids), indexed=5)
+        outcome = evaluate.score(NATIVE, approx, raw)
+        assert outcome["status"] == status and "recall_at_k" in outcome
+
+
+def test_forged_reply_cannot_change_coverage_or_status():
+    spec = probe("consistency", "scan-partial")
+    raw = record(spec, "ad")
+    for invalid in (
+        {},
+        {spec.key: dict(raw, status="pass")},
+        {spec.key: dict(raw, sdk_filters=[])},
+        {spec.key: dict(raw, ids=None)},
+        {spec.key: dict(raw, after={})},
+    ):
+        with pytest.raises((ValueError, TypeError)):
+            evaluate.evaluate(NATIVE, [spec], invalid)
+    row = evaluate.score(NATIVE, spec, record(spec, "add"))
+    assert row["status"] == "failure" and "duplicate_ids" in row["violations"]
+
+
+def test_consistently_wrong_metamorphic_scan_cannot_pass():
+    specs = list(plan.probes(NATIVE, ["metamorphic"], 1, 1))
+    raw = {s.key: record(s, []) for s in specs}
+    assert all(
+        r["status"] == "failure" for r in evaluate.evaluate(NATIVE, specs, raw).values()
+    )
+    raw[specs[1].key]["collection"] = raw[specs[0].key]["collection"]
+    with pytest.raises(ValueError, match="Reused"):
+        evaluate.evaluate(NATIVE, specs, raw)
+
+
+def test_generate_bounded_and_reduced():
+    for seed in range(100):
+        docs, expr = generate.generate(seed)
+        assert (docs, expr) == generate.generate(seed)
+        assert 3 <= len(docs) <= 6 and generate.size(expr) <= 7
+    docs, expr = generate.generate(1)
+    assert generate.expected(docs, expr) == {"d2"}
+    assert generate.reduce_case(docs, expr, lambda d, e: False, budget=1) == (
+        docs,
+        expr,
+        1,
+        False,
+    )
+    with pytest.raises(ValueError, match="reproduce"):
+        generate.reduce_case(
+            {"x": {"level": 1}}, dict(plan.TEAM, field="level"), lambda d, e: False
+        )
+
+
+def test_isolated_reduction_only_sends_inputs():
+    def submit(options):
+        assert "expected_ids" not in json.dumps(options)
+        return {
+            k: record(plan.Probe("generated", k, v), v["docs"])
+            for k, v in options.items()
+        }
+
+    spec = probe("generated", "seed-1")
+    reduced = observations.reduce_failures(
+        NATIVE, 1, {spec.key: record(spec, spec.request["docs"])}, submit
+    )
+    row = reduced["seed-1"]
+    assert (
+        row["minimal"]
+        and row["input"]["docs"] == {"d0": {"level": 0}}
+        and row["expected_ids"] == []
+    )
+
+
+@pytest.mark.parametrize("suite", plan.SUITES)
+def test_negative_controls_and_seed_replay(suite, tmp_path):
+    pytest.importorskip("qdrant_client")
+    cmd = ["behaviors", "--framework", "native", "--suite", suite, "--count", "1"]
+    assert main([*cmd, "--out", str(tmp_path / "ok")]) == 0
+    assert main([*cmd, "--fault", FAULTS[suite], "--out", str(tmp_path / "bad")]) == 1
+    data = json.loads((tmp_path / "bad/results.json").read_text())
+    assert data["counts"]["failure"] and data["exit_code"] == 1
+    if suite == "generated":
+        row = data["results"][-1]
+        assert row["reduction"]["minimal"]
+        assert (
+            load_case_file(tmp_path / "bad" / row["fixture"]).documents
+            == load_suite("generated")["generated"].documents
+        )
+        assert (
+            main([*shlex.split(data["replay"])[1:], "--out", str(tmp_path / "replay")])
+            == 1
+        )
+    if suite == "mutation":
+        summary = data["results"][0]
+        assert summary["score"] == 0.5 and summary["denominator"] == 4
+
+
+def test_failed_controls_do_not_kill_mutants():
+    def fail(spec, request):
+        return {"status": "error", "violations": ["exception"]}
+
+    result = mutation.run(NATIVE, fail)
+    assert result["status"] == "error" and result["score"] is None
+    assert result["counts"]["killed"] == 0
+
+
+def test_partial_failure_keeps_prior_results(monkeypatch, tmp_path):
+    def fail(target, server, request):
+        if request["action"] == "duplicate":
+            raise AssertionError("forced assertion")
+        return record(probe("storage", "round-trip"))
+
+    monkeypatch.setattr(operations, "observe", fail)
+    assert (
+        main(
+            [
+                "behaviors",
+                "--suite",
+                "storage",
+                "--framework",
+                "native",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+        == 2
+    )
+    data = json.loads((tmp_path / "results.json").read_text())
+    assert data["counts"] == {"pass": 1} and "forced assertion" in data["errors"][0]
+    assert ET.parse(tmp_path / "junit.xml").getroot().get("errors") == "1"
+    assert "round-trip" in (tmp_path / "report.md").read_text()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "generator",
+        "recipe",
+        "harness",
+        "controller",
+        "lock",
+        "catalog",
+        "server",
+        "python",
+    ],
+)
+def test_replay_binds_trusted_environment(name):
+    inputs = identity.manifest()
+    original = identity.verify(inputs, None)
+    inputs[name] = "changed"
+    with pytest.raises(ValueError, match="identity"):
+        identity.verify(inputs, original)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--count", "0"],
+        ["--count", "257"],
+        ["--seed", "-1"],
+        ["--replay-identity", "stale"],
+    ],
+)
+def test_invalid_run_never_green(args, tmp_path):
+    assert main(["behaviors", *args, "--out", str(tmp_path)]) == 2
+    assert not json.loads((tmp_path / "results.json").read_text())["results"]
+
+
+def test_budget_includes_builds_and_revisions():
+    workflow = Path(__file__).parents[1] / ".github/workflows/review.yml"
+    job = yaml.safe_load(workflow.read_text())["jobs"]["compare"]
+    step = next(s for s in job["steps"] if s.get("name") == "Compare revisions")
+    assert (
+        2 * 480 + 2 * 540 < step["timeout-minutes"] * 60 < job["timeout-minutes"] * 60
+    )
+    assert "seeds=4" in step["run"] and "seeds=64" in step["run"]
+
+
+def test_all_pages_need_complete_effective_filters():
+    spec = probe("consistency", "scan-partial")
+    raw = record(spec, "ad")
+    assert evaluate.score(NATIVE, spec, raw)["status"] == "pass"
+    for corrupt in (
+        dict(raw, condition=None),
+        dict(raw, sdk_filters=[None]),
+        dict(
+            raw, sdk_filters=[raw["condition"], None], parameters=raw["parameters"] * 2
+        ),
+        dict(raw, sdk_filters=[{"should": raw["condition"]["must"]}]),
+    ):
+        assert (
+            "filter_translation" in evaluate.score(NATIVE, spec, corrupt)["violations"]
+        )
+    with pytest.raises(ValueError, match="Incomplete SDK trace"):
+        evaluate.score(NATIVE, spec, dict(raw, sdk_completed=False))
+
+
+@pytest.mark.parametrize("framework", ["haystack", "langchain"])
+def test_framework_loss_independent_of_sdk_snapshot(framework):
+    pytest.importorskip("qdrant_client")
+    pytest.importorskip(
+        "haystack_integrations.document_stores.qdrant"
+        if framework == "haystack"
+        else "langchain_qdrant"
+    )
+    target = framework + "/qdrant/local"
+    spec = probe("storage", "round-trip")
+    raw = operations.observe(target, None, spec.request)
+    assert evaluate.score(target, spec, raw)["status"] == "pass"
+    raw["public_before"][0]["meta"]["flag"] = 1
+    assert evaluate.score(target, spec, raw)["violations"] == ["public_before_storage"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        ["--seed", "2"],
+        ["--count", "2"],
+        ["--suite", "storage"],
+        ["--fault", "ignore-filter"],
+    ],
+)
+def test_replay_binds_workload(tmp_path, change):
+    pytest.importorskip("qdrant_client")
+    args = [
+        "behaviors",
+        "--suite",
+        "generated",
+        "--seed",
+        "1",
+        "--count",
+        "1",
+        "--framework",
+        "native",
+    ]
+    assert main([*args, "--out", str(tmp_path / "original")]) == 0
+    data = json.loads((tmp_path / "original/results.json").read_text())
+    assert (
+        main(
+            [
+                *shlex.split(data["replay"])[1:],
+                *change,
+                "--out",
+                str(tmp_path / "changed"),
+            ]
+        )
+        == 2
+    )
+    assert "Incompatible replay" in (tmp_path / "changed/report.md").read_text()
+
+
+@pytest.mark.parametrize("fault", ["raise", "nan"])
+def test_mutation_keeps_completed_controls(monkeypatch, tmp_path, fault):
+    pytest.importorskip("qdrant_client")
+    observe = operations.observe
+    calls = 0
+
+    def interrupt(*args):
+        nonlocal calls
+        calls += 1
+        result = observe(*args)
+        if calls == 3:
+            if fault == "raise":
+                raise RuntimeError("third control")
+            result["before"][0]["payload"]["team"] = float("nan")
+        return result
+
+    monkeypatch.setattr(operations, "observe", interrupt)
+    assert (
+        main(
+            [
+                "behaviors",
+                "--suite",
+                "mutation",
+                "--framework",
+                "native",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+        == 2
+    )
+    row = json.loads((tmp_path / "results.json").read_text())["results"][0]
+    assert row["score"] is None and row["controls"]["positive"]["status"] == "pass"
+    assert row["controls"]["conjunction"]["status"] == "error"
+    assert row["controls"]["negation"]["status"] == "pass"
+    assert ET.parse(tmp_path / "junit.xml").getroot().get("errors") == "1"
+
+
+def test_timed_out_worker_retains_flushed_frames(tmp_path, monkeypatch):
+    from filter_diff.review import isolation
+
+    def timeout(*args, **kwargs):
+        request = json.loads(kwargs["request"])
+        frame = {
+            "nonce": request["nonce"],
+            "imports": {},
+            "observations": {"core": {"queries": []}},
+        }
+        kwargs["progress"].extend(json.dumps(frame).encode() + b'\n{"partial":')
+        raise TimeoutError("injected timeout")
+
+    monkeypatch.setattr(isolation, "container", timeout)
+    config = {
+        "targets": [NATIVE],
+        "timeout": 10,
+        "top_k": 2,
+        "query": [1.0, 0.0, 0.0, 0.0],
+        "distance": "dot",
+        "page_size": 2,
+        "cases": {"core": "sha"},
+    }
+    partial = tmp_path / "base-partial.json"
+    with pytest.raises(TimeoutError):
+        observations.collect(
+            tmp_path,
+            {"src/filter_diff": ("src", [])},
+            config,
+            load_suite("core"),
+            "sha",
+            "image",
+            {},
+            partial=partial,
+        )
+    assert json.loads(partial.read_text())["interrupted"]["records"] == {
+        "core": {"queries": []}
+    }
+    assert not (tmp_path / "base.json").exists()
+
+
+def test_duplicate_and_stale_worker_frames_are_refused(tmp_path):
+    request = {
+        "nonce": "new",
+        "roots": {},
+        "datasets": {"behaviors": {"experiments": {"a": {}}}},
+    }
+    frame = {"nonce": "new", "imports": {}, "observations": {"behaviors": {"a": {}}}}
+    line = json.dumps(frame).encode() + b"\n"
+    for corrupt in (
+        line + line,
+        line.replace(b"new", b"old"),
+        line.replace(b'"a"', b'"wrong"'),
+    ):
+        with pytest.raises(ValueError):
+            observations.read_frames(corrupt, request, tmp_path, {})
+
+
+def test_physical_id_change_survives_successful_query():
+    pytest.importorskip("qdrant_client")
+    from filter_diff.portability import PAGE, QUERY, TOP_K
+    from filter_diff.review.worker import observe
+
+    datasets = load_suite("core", case_id="eq-string")
+    dataset = datasets["core"]
+    inputs = observations.inputs(dataset)
+    raw = observe(NATIVE, inputs, None)
+    raw["points"]["a"]["point_id"] = raw["points"]["b"]["point_id"]
+    config = {"targets": [NATIVE], "cases": {"core": "rev"}}
+    matrix = {
+        "top_k": TOP_K,
+        "query": QUERY,
+        "page_size": PAGE,
+        "distance": "dot",
+        "targets": {},
+        "results": [],
+        "datasets": {
+            "core": {"case_sha256": "rev", "vectors": inputs["vectors"], "fixtures": {}}
+        },
+    }
+    observations.matrix_target(
+        matrix, NATIVE, dataset, "core", raw, None, {"qdrant-client": "test"}
+    )
+    results = decisions.validate(
+        {"matrix": matrix, "legacy": {}, "identity": dict(config, sha="s")},
+        config,
+        datasets,
+        "s",
+    )
+    assert results[NATIVE, "scan", "core", "eq-string"]["status"] == "pass"
+    assert (
+        "$point_id" in results[NATIVE, "storage", "core", "read-back"]["changes"]["a"]
+    )
+
+
+def test_storage_diagnostics_ignore_only_object_key_order():
+    from filter_diff.compare import meta_changes
+
+    before = {"author": {"team": "search", "level": 1, "address": {"city": "Berlin"}}}
+    first = {"author": {"level": 1.0, "team": "search", "address": {"city": "Berlin"}}}
+    second = {"author": {"address": {"city": "Berlin"}, "level": 1.0, "team": "search"}}
+    assert meta_changes(before, first) == meta_changes(before, second) != {}
+    assert meta_changes(first, second) == {}
+    assert meta_changes({"values": [1, 2]}, {"values": [2, 1]})
+
+
+@pytest.mark.parametrize(
+    ("case", "first", "second"), [("tie", "da", "db"), ("approximate", "dc", "a")]
+)
+def test_legal_vector_variation_with_independent_storage_failure(case, first, second):
+    spec = probe("retrieval", "tie" if case == "tie" else "runtime")
+    if case == "approximate":
+        spec = plan.Probe(
+            "retrieval", case, dict(spec.request, policy=case), spec.matches
+        )
+
+    def failure(ids):
+        raw = record(spec, ids)
+        if case == "approximate":
+            raw["indexed"] = 5
+        raw["before"][0]["payload"]["corruption"] = True
+        return evaluate.comparable(evaluate.score(NATIVE, spec, raw))
+
+    assert failure(first)["violations"] == ["before_storage"]
+    assert decisions.classify(failure(first), failure(second)) == "pre_existing"
+    assert decisions.classify(failure(first), failure("e")) == "worsened"
+
+
+def test_reduction_budget_cannot_certify_transient_failure():
+    spec = probe("generated", "seed-1")
+    calls = []
+
+    def healthy(options):
+        calls.append(len(options))
+        return {
+            k: record(
+                plan.Probe("generated", k, v), generate.expected(v["docs"], v["filter"])
+            )
+            for k, v in options.items()
+        }
+
+    with pytest.raises(ValueError, match="Non-reproducible"):
+        observations.reduce_failures(
+            NATIVE, 1, {spec.key: record(spec, spec.request["docs"])}, healthy
+        )
+    assert calls == [96, 1]
+
+
+def test_normalization_failure_keeps_all_completed_frames(tmp_path, monkeypatch):
+    from filter_diff.review import isolation
+
+    def reply(*args, **kwargs):
+        request = json.loads(kwargs["request"])
+        return b"\n".join(
+            json.dumps(
+                {
+                    "nonce": request["nonce"],
+                    "imports": {},
+                    "observations": {name: {"invalid": name}},
+                }
+            ).encode()
+            for name in request["datasets"]
+        )
+
+    monkeypatch.setattr(isolation, "container", reply)
+    catalog = load_suite("all")
+    config = {
+        "targets": [NATIVE],
+        "timeout": 10,
+        "top_k": 2,
+        "query": [1.0, 0.0, 0.0, 0.0],
+        "distance": "dot",
+        "page_size": 2,
+        "cases": dict.fromkeys(catalog, "sha"),
+    }
+    partial = tmp_path / "partial.json"
+    with pytest.raises(ValueError, match="observation fields"):
+        observations.collect(
+            tmp_path,
+            {"src/filter_diff": ("src", [])},
+            config,
+            catalog,
+            "s",
+            "image",
+            {},
+            partial=partial,
+        )
+    records = json.loads(partial.read_text())["pending"]["records"]
+    assert set(records) == set(catalog)
+    assert records["filterable"] == {"invalid": "filterable"}
+
+
+@pytest.mark.parametrize(
+    "drift",
+    [
+        {"collection": "foreign"},
+        {"query": [0.0, 1.0, 0.0, 0.0]},
+        {"limit": 3},
+        {"exact": True},
+    ],
+)
+def test_correct_hits_cannot_mask_sdk_parameter_drift(drift):
+    spec = probe("retrieval", "runtime")
+    approx = plan.Probe(
+        "retrieval",
+        "approximate",
+        dict(spec.request, policy="approximate"),
+        spec.matches,
+    )
+    raw = dict(record(approx, "dc"), indexed=5)
+    raw["parameters"][0].update(drift)
+    assert evaluate.score(NATIVE, approx, raw)["violations"] == ["request_parameters"]
+
+
+def test_manifest_binds_installed_transitive_versions(monkeypatch):
+    baseline = identity.manifest()
+    assert {"protobuf", "pydantic"} <= baseline["controller"].keys()
+    original = identity._versions
+    monkeypatch.setattr(
+        identity,
+        "_versions",
+        lambda packages: dict(original(packages), protobuf="other"),
+    )
+    with pytest.raises(ValueError, match="Incompatible replay"):
+        identity.verify(identity.manifest(), identity.verify(baseline, None))
+
+
+def test_same_violation_despite_legal_hit_variation():
+    tie = probe("retrieval", "tie")
+
+    def bad_score(ids, value):
+        raw = record(tie, ids)
+        raw["scores"][0] = value
+        return evaluate.comparable(evaluate.score(NATIVE, tie, raw))
+
+    assert (
+        decisions.classify(bad_score("da", 100), bad_score("db", 100)) == "pre_existing"
+    )
+    assert (
+        decisions.classify(bad_score("da", 100), bad_score("db", 101))
+        == "changed_failure"
+    )
+    assert (
+        decisions.classify(bad_score("da", 100), bad_score("bd", 100))
+        == "changed_failure"
+    )
+
+    spec = probe("retrieval", "runtime")
+    approx = plan.Probe(
+        "retrieval",
+        "approximate",
+        dict(spec.request, policy="approximate"),
+        spec.matches,
+    )
+
+    def outside(ids):
+        raw = dict(record(approx, ids), indexed=5)
+        return evaluate.comparable(evaluate.score(NATIVE, approx, raw))
+
+    assert decisions.classify(outside("ed"), outside("ea")) == "pre_existing"
+    assert decisions.classify(outside("ed"), outside("ba")) == "changed_failure"
+    assert decisions.classify(outside("ed"), outside("eb")) == "worsened"

@@ -23,6 +23,9 @@ def _fixture_error(info: TargetInfo) -> str:
         return f"{info.key} {info.failure_stage}: {info.skipped_reason}"
     if info.rejected:
         return f"{info.key} write rejected: {sorted(info.rejected)}"
+    extra = sorted(key for key, changes in info.storage_changes.items() if changes.get("*") == "unexpected document after write")
+    if extra:
+        return f"Unexpected documents after write: {extra}"
     missing = sorted(key for key, changes in info.storage_changes.items() if "*" in changes)
     return f"Missing documents after write: {missing}" if missing else ""
 

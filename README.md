@@ -4,6 +4,19 @@ Compare metadata filters across Haystack stores with `filter-diff run`. Add `--c
 
 Run `filter-diff run --suite all --check --targets haystack/faiss` for the original catalog and all 20 migrated kit tests. The default target selection stays local. See the [setup and pytest guide](docs/PHASE1.md), [case inventory](docs/CASE_INVENTORY.md) and [seven-store results](docs/PHASE1_RESULTS.md).
 
+## Check storage, mutations and retrieval
+
+Run the [six behavior suites](docs/PHASE4.md) against trusted installed Qdrant clients. The local command uses private in-memory stores. Add `--mode all` for disposable servers and indexed retrieval.
+
+```bash
+python -m pip install -e ".[compare,dev]"
+export HAYSTACK_TELEMETRY_ENABLED=false LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
+filter-diff behaviors --seed 1 --count 4
+filter-diff behaviors --suite generated --framework native --seed 1 --count 1 --fault ignore-filter
+```
+
+The second command deliberately fails with exit 1 and writes a reduced YAML example. Use `filter-diff review --base HEAD^ --head HEAD --behaviors 4` for trusted comparisons of committed code. See the [measured controls, mutation score and limitations](docs/PHASE4_RESULTS.md).
+
 ## Review a pull request
 
 Install from a trusted checkout in a disposable Python 3.14 environment. Reviews require a local Linux Docker engine even for embedded targets. The trusted CLI builds the pinned worker image on first use. Run untrusted reviews on disposable runners.

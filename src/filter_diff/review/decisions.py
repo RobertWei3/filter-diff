@@ -10,6 +10,8 @@ from datetime import date
 
 import yaml
 
+from filter_diff.behaviors import evaluate
+from filter_diff.behaviors import plan as behaviors
 from filter_diff.portability import OPERATIONS, PAGE, QUERY, REGISTRY, TOP_K, assess
 from filter_diff.review import mapped
 from filter_diff.review.plan import ALL, MATRIX
@@ -228,6 +230,23 @@ def validate(data, config, datasets, sha):
         results[key] = normalize(row, info, cases[key], datasets[row["dataset"]])
     if results.keys() != cases.keys():
         raise ValueError(f"Missing cells: {len(cases.keys() - results.keys())}")
+    # One independent storage decision per fixture. Keep successful read-backs
+    # in the raw evidence without inflating historical query counts.
+    for target in config["targets"]:
+        for name in datasets:
+            if target in MATRIX:
+                fixture = data["matrix"]["datasets"][name]["fixtures"][target]
+            else:
+                fixture = data["legacy"][target][name]["targets"][0]
+            changes = fixture["storage_changes"]
+            if changes:
+                results[target, "storage", name, "read-back"] = {"status": "failure", "changes": changes}
+    if config.get("behaviors"):
+        for target in MATRIX.intersection(config["targets"]):
+            plans = list(behaviors.probes(target, behaviors.SUITES, 1, config["behaviors"]))
+            outcomes = evaluate.evaluate(target, plans, data["behaviors"][target])
+            for spec in plans:
+                results[target, spec.suite, "behaviors", spec.case] = evaluate.comparable(outcomes[spec.key])
     return results
 
 
@@ -287,13 +306,19 @@ def exceptions(raw):
 
 
 def compare(base, head, rules, today):
-    for key, before in sorted(base.items()):
-        after = head[key]
+    for key in sorted(base.keys() | head.keys()):
+        if key[1] == "storage":
+            intact = {"status": "pass", "changes": {}}
+            before, after = base.get(key, intact), head.get(key, intact)
+        else:
+            before, after = base[key], head[key]
         decision = classify(before, after)
         target, operation, _, _ = key
         optional = (
             target in MATRIX and operation == "scan" and REGISTRY[tuple(target.split("/"))].scan_unavailable
         )
+        if key[2] == "behaviors":
+            optional = before["status"] == "inapplicable" and after == before
         if before["status"] == "inapplicable" and not optional:
             decision = "incomplete"
         row = dict(zip(KEY, key), base=before, head=after, decision=decision)

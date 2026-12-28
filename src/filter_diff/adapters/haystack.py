@@ -65,7 +65,12 @@ class HaystackTarget(Target):
             store.close()
 
     def read_back(self) -> dict[str, dict[str, Any]]:
-        return {d.id: dict(d.meta) for d in self.store.filter_documents()}
+        stored = {}
+        for doc in self.store.filter_documents():
+            if doc.id in stored:
+                raise ValueError(f"Duplicate stored ID: {doc.id}")
+            stored[doc.id] = dict(doc.meta)
+        return stored
 
     def translate(self, neutral_filter: dict[str, Any]) -> Any:
         return to_haystack(neutral_filter)

@@ -90,6 +90,8 @@ def _prepare(target: Target, case_file: CaseFile) -> TargetInfo:
         if server:
             info.image = server.service.image
             info.server_version = server.version
+    for extra in stored.keys() - {doc.id for doc in case_file.documents}:
+        info.storage_changes[extra] = {"*": "unexpected document after write"}
     for doc in case_file.documents:
         if doc.id in info.rejected:
             continue

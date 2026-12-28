@@ -136,6 +136,8 @@ class QdrantAdapter:
         deadline = time.monotonic() + timeout
         while True:
             points = list(scroll(self.client, self.collection, vectors=True))
+            if len({str(p.id) for p in points}) != len(points):
+                raise ValueError("Duplicate stored point ID")
             evidence["points"] = {
                 self.logical_id(p.id): {
                     "point_id": str(p.id),

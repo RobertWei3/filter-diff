@@ -24,7 +24,8 @@ concurrency:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Up to two 480s image builds and two 540s revisions, plus setup and upload.
+    timeout-minutes: 55
     env:
       BASE: ${{ github.event.pull_request.base.sha || github.sha }}
       HEAD_REV: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -71,11 +72,19 @@ jobs:
             fi
           fi
       - name: Compare revisions
+        timeout-minutes: 45
         env:
           FILTER_DIFF_REPLAY_REPO: .
         run: |
           status=0
+          seeds=4
+          if [[ "$SCOPE" == full ]]; then seeds=64; fi
           extra=()
+          if .venv/bin/filter-diff review --help | grep -q -- '--behaviors'; then
+            extra+=(--behaviors "$seeds")
+          else
+            echo "::warning::The trusted harness predates Phase 4. Running the Phase 3 comparison only."
+          fi
           if [[ "$SWEEP" == true ]]; then extra+=(--head-site sweep); fi
           .venv/bin/filter-diff review --repo subject --base "$BASE" --head "$HEAD_REV" --scope "$SCOPE" \
             --out evidence --timeout 540 "${extra[@]}" || status=$?

@@ -6,6 +6,8 @@ import subprocess
 import sys
 import time
 
+import pytest
+
 from filter_diff.adapters.qdrant import LangChain
 from filter_diff.cases import load_suite
 from filter_diff.portability import REGISTRY, run_matrix
@@ -46,11 +48,16 @@ def capture(self):
 Sandbox.start = capture
 query = Native.vector
 def hold(self, condition):
-    assert query(self,condition) == [('a',1.0)]
+    result = query(self,condition)
+    if sys.argv[2] == 'compare':
+        assert result == [('a',1.0)]
+    else:
+        assert result == [('d',4.0),('c',3.0)]
     Path(sys.argv[1]).write_text(json.dumps([server.name,server.ports[6333],self.collection]))
     time.sleep(200)
 Native.vector = hold
-main(['compare','--mode','docker','--framework','native','--case','eq-string','--out',sys.argv[1]+'.out'])
+options = ['--case','eq-string'] if sys.argv[2] == 'compare' else ['--suite','retrieval']
+main([sys.argv[2],'--mode','docker','--framework','native',*options,'--out',sys.argv[1]+'.out'])
 """
 
 
@@ -58,12 +65,13 @@ def owned(name):
     return docker("ps", "-aq", "--filter", f"label=filter-diff.owner={name}")
 
 
-def test_docker_concurrent_interrupts(tmp_path):
+@pytest.mark.parametrize("command", ["compare", "behaviors"])
+def test_docker_concurrent_interrupts(tmp_path, command):
     files = [tmp_path / str(i) for i in range(2)]
     workers = []
     try:
         for path in files:
-            workers.append(subprocess.Popen([sys.executable, "-c", WORKER, str(path)]))
+            workers.append(subprocess.Popen([sys.executable, "-c", WORKER, str(path), command]))
         deadline = time.monotonic() + 150
         while not all(f.exists() and f.stat().st_size for f in files):
             assert all(p.poll() is None for p in workers) and time.monotonic() < deadline
@@ -78,6 +86,10 @@ def test_docker_concurrent_interrupts(tmp_path):
         workers[1].send_signal(signal.SIGINT)
         assert workers[1].wait(timeout=45) != 0
         assert not owned(second[0])
+        if command == "behaviors":
+            for path in files:
+                data = json.loads((path.with_suffix(".out") / "results.json").read_text())
+                assert data["exit_code"] == 2 and "Execution interrupted" in data["errors"]
         volumes = set(docker("volume", "ls", "-q").splitlines())
         assert volumes.isdisjoint(m["Name"] for group in mounts for m in group if m["Type"] == "volume")
     finally:

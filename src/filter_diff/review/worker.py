@@ -52,7 +52,21 @@ def observe(target, dataset, remote):
                 store._server = lambda: remote
             try:
                 rejected = store.setup(documents)
+                # Inspect the public result before older adapters can collapse IDs.
+                full = [doc.id for doc in store.store.filter_documents()]
                 stored = store.read_back()
+                if len(full) != len(set(full)) or set(full) != stored.keys():
+                    raise ValueError("Duplicate or inconsistent read-back IDs")
+                # Revisions predating duplicate detection may collapse IDs in Target.run.
+                original = store.query
+
+                def checked_query(condition):
+                    hits = list(original(condition))
+                    if len(set(hits)) != len(hits):
+                        raise ValueError(f"Duplicate scan IDs: {hits}")
+                    return hits
+
+                store.query = checked_query
                 observations = []
                 for expr in filters:
                     row = asdict(store.run(expr))
@@ -100,12 +114,19 @@ def main():
     remote = None
     if config["ports"]:
         remote = SimpleNamespace(ports={p: p for p in config["ports"]}, password=config["password"])
-    observations = {
-        name: observe(config["target"], dataset, remote) for name, dataset in config["datasets"].items()
-    }
-    json.dump(
-        {"nonce": config["nonce"], "imports": imports, "observations": observations}, output, allow_nan=False
-    )
+    def emit(observations):
+        frame = {"nonce": config["nonce"], "imports": imports, "observations": observations}
+        print(json.dumps(frame, allow_nan=False), file=output, flush=True)
+
+    for name, dataset in config["datasets"].items():
+        if "experiments" in dataset:
+            import runpy
+
+            run = runpy.run_path("/input/operations.py")["observe"]
+            for key, spec in dataset["experiments"].items():
+                emit({name: {key: run(config["target"], remote, spec)}})
+        else:
+            emit({name: observe(config["target"], dataset, remote)})
     output.close()
 
 

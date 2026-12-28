@@ -253,6 +253,8 @@ def prepare(adapter, dataset, fixture):
         adapter.write(deepcopy(dataset.documents))
         stage = "read_back"
         adapter.read_back(fixture)
+        if fixture["points"].keys() != adapter.vectors.keys():
+            raise ValueError("Missing or unexpected document after write")
         for doc in dataset.documents:
             point = fixture["points"][doc.id]
             payload = point["payload"]
@@ -356,7 +358,11 @@ def run_target(data, datasets, target, operations, remote, startup):
 
 def harness_digest():
     files = sorted(Path(__file__).parent.rglob("*.py"))
-    return hashlib.sha256(b"".join(file.read_bytes() for file in files)).hexdigest()
+    digest = hashlib.sha256()
+    for file in files:
+        digest.update(file.relative_to(Path(__file__).parent).as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256(file.read_bytes()).digest())
+    return digest.hexdigest()
 
 
 def run_matrix(

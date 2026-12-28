@@ -16,6 +16,7 @@ from pathlib import Path
 
 import yaml
 
+from filter_diff.behaviors import identity
 from filter_diff.cases import CATALOG, SUITES, load_suite
 from filter_diff.portability import PAGE, QUERY, TOP_K, harness_digest
 from filter_diff.review import decisions, isolation, mapped, observations, plan, report
@@ -36,6 +37,8 @@ def register(sub):
         "--head-site", type=Path, help="read alternate version pins from a trusted site-packages directory"
     )
     parser.add_argument("--case-revision", help="require this trusted catalog digest")
+    parser.add_argument("--replay-identity", help="require this trusted execution manifest digest")
+    parser.add_argument("--behaviors", type=int, metavar="COUNT", help="include behavior probes and 1–64 seeds")
     return parser
 
 
@@ -56,6 +59,8 @@ def replay(args, data):
     ]
     for name, value in (
         ("--case", args.case),
+        ("--behaviors", args.behaviors),
+        ("--replay-identity", data.get("replay_identity", args.replay_identity)),
         ("--case-revision", data.get("case_revision", args.case_revision)),
         ("--timeout", args.timeout),
         ("--head-site", args.head_site),
@@ -99,6 +104,11 @@ def run_pair(args, data, out, datasets, hashes):
         "distance": "dot",
         "timeout": args.timeout,
     }
+    config["behaviors"] = args.behaviors
+    config["trusted"] = dict(identity.manifest(), base=base, head=head,
+        selection={k: v for k, v in config.items() if k != "worker_images"},
+        layers=[isolation.runtime(img) for img in dict.fromkeys(config["worker_images"])])
+    data["replay_identity"] = identity.verify(config["trusted"], args.replay_identity)
     rules = {}
     if plan.git(args.repo, "ls-tree", base, "--", plan.POLICY):
         rules = decisions.exceptions(plan.git(args.repo, "show", f"{base}:{plan.POLICY}"))
@@ -110,9 +120,13 @@ def run_pair(args, data, out, datasets, hashes):
                 root = Path(tmp).resolve() / "input"
                 plan.export(args.repo, sha, roots, root / "tree")
                 runtime = stable if role == "base" else alternate
-                raw = observations.collect(root, roots, config, datasets, sha, *runtime)
+                partial = out / f"{role}-partial.json"
+                raw = observations.collect(root, roots, config, datasets, sha, *runtime, partial=partial)
                 results[role] = decisions.validate(raw, config, datasets, sha)
+                if raw.get("reductions"):
+                    data.setdefault("reductions", {})[role] = raw["reductions"]
                 (out / f"{role}.json").write_text(json.dumps(raw, ensure_ascii=False, allow_nan=False))
+                partial.unlink(missing_ok=True)
         except mapped.InvalidMapping as exc:
             diagnostic = out / f"{role}-invalid-mapping.json"
             diagnostic.write_text(json.dumps(exc.evidence, allow_nan=False))
@@ -149,6 +163,8 @@ def main(args):
     try:
         if args.timeout is not None and args.timeout <= 0:
             raise ValueError("Timeout must be positive")
+        if args.behaviors is not None and not 1 <= args.behaviors <= 64:
+            raise ValueError("Expected 1–64 behavior seeds")
         data["base"] = plan.resolve(args.repo, args.base)
         data["head"] = plan.resolve(args.repo, args.head)
         paths = data["changed"] = plan.changed(args.repo, data["base"], data["head"])
@@ -162,6 +178,10 @@ def main(args):
         if data["targets"]:
             with handle_termination():
                 run_pair(args, data, out, datasets, hashes)
+        else:
+            data["replay_identity"] = identity.verify(
+                dict(identity.manifest(), base=data["base"], head=data["head"], suite=args.suite,
+                     scope=args.scope, case=args.case, behaviors=args.behaviors), args.replay_identity)
     except (
         OSError,
         RuntimeError,

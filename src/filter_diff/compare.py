@@ -31,12 +31,21 @@ def _strict_equal(a: Any, b: Any) -> bool:
     return a == b
 
 
+def _ordered(value):
+    """Make diagnostics deterministic when a store reorders object keys."""
+    if isinstance(value, dict):
+        return {key: _ordered(value[key]) for key in sorted(value)}
+    if isinstance(value, list):
+        return [_ordered(item) for item in value]
+    return value
+
+
 def meta_changes(written: dict[str, Any], stored: dict[str, Any]) -> dict[str, str]:
     """Describe how a store changed a document's metadata on the way in: {key: description}."""
     changes = {}
     for key in sorted(set(written) | set(stored)):
-        before = written.get(key, _MISSING)
-        after = stored.get(key, _MISSING)
+        before = _ordered(written.get(key, _MISSING))
+        after = _ordered(stored.get(key, _MISSING))
         if after is _MISSING:
             changes[key] = f"dropped `{key}` (was {before!r})"
         elif before is _MISSING:

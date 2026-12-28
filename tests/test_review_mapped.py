@@ -341,6 +341,7 @@ def test_failed_mapping_preserves_both_probes_without_creating_a_baseline(
     monkeypatch.setattr(plan, "export", export)
     monkeypatch.setattr(plan, "git", lambda *args: b"")
     monkeypatch.setattr(isolation, "build", lambda: ("image", {}))
+    monkeypatch.setattr(isolation, "runtime", lambda image: ["test-layer"])
     monkeypatch.setattr(
         isolation, "database", lambda *args: nullcontext(("net", server))
     )

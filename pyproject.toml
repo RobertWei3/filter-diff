@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "filter-diff"
 version = "0.1.0"
-description = "Run the same metadata filters on many vector stores and see where they disagree."
+description = "Compare metadata filters, verify storage and retrieval behavior, and review regressions."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

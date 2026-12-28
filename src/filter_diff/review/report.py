@@ -96,6 +96,8 @@ def markdown(data):
         after = row["head"]
         impact = text([after.get("missing_ids"), after.get("extra_ids")])
         note = row.get("exception", row.get("fixture", after.get("error_message", "")))
+        if not note:
+            note = after.get("changes") or after.get("violations", "")
         lines.append(
             f"| {row['decision']} | {target} | {op} | {text(dataset)}/{text(case)} | "
             f"{outcome(row['base'])} | {outcome(after)} | {impact} | {text(note)[:250]} |"
@@ -159,7 +161,25 @@ def write(out, data, datasets):
     for index, row in enumerate(data["results"]):
         if row["decision"] not in BLOCK | {"excepted"}:
             continue
+        if row["dataset"] == "behaviors":
+            from filter_diff.behaviors.plan import probes
+            specs = probes(row["target"], [row["operation"]], 1, data["config"]["behaviors"])
+            inputs = {s.case: s.request for s in specs if s.case in ("original", row["case"])}
+            row["fixture"] = f"failure-{index}.yaml"
+            body = {"inputs": inputs, "replay": data["replay"]}
+            reduced = data.get("reductions", {}).get("head", {}).get(row["target"], {}).get(row["case"])
+            if reduced:
+                from filter_diff.behaviors.report import fixture as generated_fixture
+                spec = reduced["input"]
+                body = generated_fixture(spec["docs"], spec["filter"], reduced["expected_ids"], row["case"])
+            (out / row["fixture"]).write_text(yaml.safe_dump(body))
+            continue
         dataset = datasets[row["dataset"]]
+        if row["operation"] == "storage":
+            row["fixture"] = f"failure-{index}.yaml"
+            fixture = {"documents": [{"id": d.id, "meta": d.meta} for d in dataset.documents], "cases": []}
+            (out / row["fixture"]).write_text(yaml.safe_dump(fixture, sort_keys=False))
+            continue
         case = next(c for c in dataset.cases if c.id == row["case"])
         spec = {"id": case.id, "group": case.group, "filter": case.filter, "why": case.why}
         if case.expected_ids is not None:

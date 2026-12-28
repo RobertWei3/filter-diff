@@ -15,7 +15,7 @@ jobs:
   quality:
     name: Package, unit tests and isolation
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     env:
       HAYSTACK_TELEMETRY_ENABLED: 'false'
       ANONYMIZED_TELEMETRY: 'False'
@@ -39,9 +39,11 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           filter-diff review --help
+          filter-diff behaviors --help
           python -I - <<'PY'
           from filter_diff.cases import load_suite
           from filter_diff.review.isolation import HERE
+          assert len(load_suite("generated")["generated"].cases) >= 1
           assert sum(len(d.cases) for d in load_suite("all").values()) == 44
           for name in ("Dockerfile", "review.txt", "worker.py"):
               assert (HERE / name).is_file(), name
@@ -51,4 +53,14 @@ jobs:
           ruff check .
           python -m pytest -q
       - name: Verify Docker evidence isolation
+        timeout-minutes: 48
         run: python -m pytest -q tests/live_review_isolation.py
+      - name: Run bounded local behavior and mutation controls
+        timeout-minutes: 3
+        run: filter-diff behaviors --count 4 --out evidence
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: local-behaviors
+          path: evidence/
+          if-no-files-found: error
