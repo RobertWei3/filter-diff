@@ -1,0 +1,2330 @@
+{
+  "controller": "a509436371e9136d8123248f374e724804cb096c1dfc1663dd7d7105cfdc563d",
+  "controller_platform": [
+    "Darwin",
+    "arm64",
+    "CPython",
+    "3.14.8"
+  ],
+  "failures": [
+    {
+      "case": "in-empty-list",
+      "dataset": "core",
+      "fingerprint": "8bbe5782d6784cf16335cd28cbb4f8d2289686c8d2c3522e15e9621ec164d890",
+      "input": "a03d5dea0641392cb6c3eb8eca7ce7fd07411ad5ec67ba11df9c966f6f6d8b64",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "f630661d1564191b97fcdd78e94b4522622c162182ca4658ba85125eb6583b97",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "nested-key",
+      "dataset": "core",
+      "fingerprint": "8c1cccd18546e83c81ca657cf07d254d391574737262e557eb98fc2fd0447f61",
+      "input": "173bc13eecc07b5bed104d261ee3f0b7881fe5dee279f6fefd0d37b063054eef",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "3fc96ddac5a5643cc744b2be8133a47cf9e9f7843101c0d562a6cb15b396ed78",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "draft-and-empty",
+      "dataset": "filterable",
+      "fingerprint": "5292d7d3e0ffc1e8848acc39504644a3e9f046875f176ab76af85b4f528e823a",
+      "input": "ea1b2427d3790eb026fc5e211f0007603a9298f089cc27e2c98d19d6e0d430da",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "f0de0f6cdce47406200c062631a5e9382f0fa73eecd846a3460c8bf2f8bc82c8",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "draft-in-empty-list",
+      "dataset": "filterable",
+      "fingerprint": "8bbe5782d6784cf16335cd28cbb4f8d2289686c8d2c3522e15e9621ec164d890",
+      "input": "e0b7c99048ba1f00077e1999826b6b9779c3dca96f2474e5a4b19d6242e2163f",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "f630661d1564191b97fcdd78e94b4522622c162182ca4658ba85125eb6583b97",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "draft-not-empty",
+      "dataset": "filterable",
+      "fingerprint": "a01d0b0726814219075fa6b3584802fc437ff59873bc6b4e89f173ce7196f888",
+      "input": "256f99d770ce088a5d16c1ad9b1983e57acd6813f85e61cdd6a83af630caed95",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "8f1855edf0fda2a24a3437eed61459952d10e9d2adce7cc28ad073996c32af87",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "draft-not-in-empty-list",
+      "dataset": "filterable",
+      "fingerprint": "751c4c3df6f43420c405cc06fdfd03508250b38ad5d310999e515e728bba1a3b",
+      "input": "b74413e74ed9d2c11105acc5b48aaef631761fba91880ab8239d9e61016467a9",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "8ff2a7fe6c506de355240fcf2a61342f974b74a7b85e2459fb37fd24904dbce5",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "cdf9dd89fca14086a68f3fd3a5cc5fc44cc08fabbef63b0ffa4e0227e5b83380",
+      "input": "29be16710f6b0e2585bc84f3154417300ec92d477ae5ae6a12ab5df9a8698b54",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "640c14f2926559b47fe7b39bfc95e4ec0588ecdae5adc7795b4f4f6803b2b02c",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "not-with-nested-or",
+      "dataset": "filterable",
+      "fingerprint": "0469fee8863b93f1ac670384e48172100a7c8d7bfdafd54f148e5d9012e6d075",
+      "input": "c4b105c53777a74ad6ffaaea8f11fbc3f8f082accf9e3d0f473c0ca06eba2785",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "3cfcee0f87c080bcb0f24066d23641bd07e6579549044596cde852ceaa52d3f5",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "strong-comparison-less-than-with-iso-date",
+      "dataset": "filterable",
+      "fingerprint": "e6ae02c1cbcbe0ed0f410168afa41a9dc63a40fbbc2bc8fd2bd649f8376e1031",
+      "input": "4394cf3ed9300a00ba6ff1c3bc9bf7a7a98e9361f63d27ad313c49ab95d53e0d",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "ed9ecbc19e176654ec10e8d66d7019d9e3c8e456862d9d643aed6548c6737da8",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "strong-not-operator",
+      "dataset": "filterable",
+      "fingerprint": "bb445525506eaff51793603bffef57d6e287d589c0e782b811db38b358db02a2",
+      "input": "a860ad7df2a93ee9b8a6b444252d1c03905d378c79eaa300dbb8b9f47135f975",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "822bc9fe42be25bbaff736015562f401b363f19cef7a48d28ae52cbf99a55a2c",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "nested-and",
+      "dataset": "nested",
+      "fingerprint": "412cde9411370f73173c4e9e6c0297557b7345232412f7bdf62e40db8d71825a",
+      "input": "d897b3b7a078d82e365973bb0538960694e95f9ad5ca981f9aadccc3dbbd7309",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "82044304719fb0eee70201dca28e42cfcde80018c2c5e55088d1898fd9601187",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "nested-eq",
+      "dataset": "nested",
+      "fingerprint": "da22a6b5e9f8eb68b1a6cf6cdb8cb6308fc62092172777cd3680a1d7b349e9fd",
+      "input": "f4743d80e93cca998342d8ba8a80cd68ee862e9e3bb624a82072174cc8d83d52",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "42d52806d32afa3c8b49426b2748baf5534ced7e34a8a774dd400b19f33e8eff",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "nested-eq-3-levels",
+      "dataset": "nested",
+      "fingerprint": "412cde9411370f73173c4e9e6c0297557b7345232412f7bdf62e40db8d71825a",
+      "input": "44dc0ae67455e8d34a33368342b25ca63b58d01bcb640e1dc3c7f599e26428ee",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "82044304719fb0eee70201dca28e42cfcde80018c2c5e55088d1898fd9601187",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "nested-gt",
+      "dataset": "nested",
+      "fingerprint": "d04409d18f921ffc07caac48c284ef614b2524f4c6a898356a1de6d6ff315c45",
+      "input": "52aa73b84aa3cc82c151b3193b815a403e5015c76166ab6fccc3136bf27dcaf3",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "e1a8e7e82e0557f746890c0a3d4a2b18034dccbdd82a2b9d6bab9aab24e78e81",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "nested-in",
+      "dataset": "nested",
+      "fingerprint": "7805b001ab4bb1e24698807ec2953031d4740a32b741a483f7e0491fd4a1014b",
+      "input": "5a2d96d1704b0eecfc37efaaf29c3d275c6179ae754b5fb353aec6409170678b",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "8c6d3d70b2f3dd52967c856b975506d1233071e24f7826c135866be625361a1c",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "nested-ne",
+      "dataset": "nested",
+      "fingerprint": "ae92e99341e1dc5be3277e91c1584b6839c0e0d8ccbda5a7fe91baf15c4686bc",
+      "input": "3ce980fc6f2e0d83ec1e87b8b8ed6497a643983db40865f852478b365250fc93",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "0260d2dbb192e3b431c7b81bb1dfcbb4ece902722dd8c10a1ee4fecc90e123fb",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "nested-not-in",
+      "dataset": "nested",
+      "fingerprint": "ae92e99341e1dc5be3277e91c1584b6839c0e0d8ccbda5a7fe91baf15c4686bc",
+      "input": "1dcc7a4ab6252aa04c79bfb934b25e1ab71d567117fef6269e62ab6d15934fd8",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "0260d2dbb192e3b431c7b81bb1dfcbb4ece902722dd8c10a1ee4fecc90e123fb",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "nested-eq-odd-shapes",
+      "dataset": "odd",
+      "fingerprint": "8e5a8f2510e17772f21b27491a60766fae56ea0ad6f448fda5be646d6fc28fc0",
+      "input": "0da77e102617cc677ba8ac374e2613103c19292469816432c2b832d9db3839fb",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "1e583b30076a1c32bfcd81e34b753759bb7d6616eb5d90df19d0c43271ebaa45",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "nested-ne-odd-shapes",
+      "dataset": "odd",
+      "fingerprint": "7d2d846ad910409aca566a811bd2729db134e11214dacec27fb45b8064f9ed45",
+      "input": "a2a49c7c8ab1dadd51b756275f0fc0b5ee54083d0146420bd108b7f687382b90",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "c07dfee0c41107320ea3a1dbb8ca9af7ed3e0ecf11e7eb6d6abdcecd659ed64f",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "read-back",
+      "dataset": "core",
+      "fingerprint": "9d1db2a61c3f6466de47c3f886e93a7e67dd2b534da599740086bf7f4e39b13a",
+      "input": "292a4b7701f168cc770eb4b0894dd664187ff65c56522d3a9f3934c0d10da046",
+      "kind": "storage",
+      "operation": "storage",
+      "output": "4bb9f7727e0d02079fe625b0095fd4cdad3cc693efcefacbe4b13d9e5759d2f9",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "read-back",
+      "dataset": "nested",
+      "fingerprint": "fa4cb9449bcb4b175ae34ce56be34305a630364c326caa5732471c8440bf2a19",
+      "input": "89de16719f96c4600879ffeac03d0070df71b13499dd4582372d664db07a6212",
+      "kind": "storage",
+      "operation": "storage",
+      "output": "72bf60105c39a3e3561106712ad073a3af3ab2628d53024f54beb2506d9ee158",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "read-back",
+      "dataset": "odd",
+      "fingerprint": "e9f60852f6bc48ac3befb508e38bf6071e15e99767d6a4bb2fadc63fd08e3e46",
+      "input": "4917694c4db0caeea45f476821982c70f5dac39913a74d3394aa3b12217b62ca",
+      "kind": "storage",
+      "operation": "storage",
+      "output": "2ee9fb1ac324972cc6a3bd76dfa45425677f0e011494c022b8a2e45c2a552302",
+      "target": "haystack/chroma/local"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "0f55cb0ede4787657c8d0f833efd4b61284758c16b5515d0b8eea21edf26c7d7",
+      "input": "29be16710f6b0e2585bc84f3154417300ec92d477ae5ae6a12ab5df9a8698b54",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "6463c339adddc2001b4200e398b26526ff28f4049a7c58fd15e5d4a3a2043a55",
+      "target": "haystack/elasticsearch/docker"
+    },
+    {
+      "case": "draft-not-empty",
+      "dataset": "filterable",
+      "fingerprint": "daa53ebe9038bf61f9aa4378bc7967655959ec9c386d4cefd784690febe16518",
+      "input": "256f99d770ce088a5d16c1ad9b1983e57acd6813f85e61cdd6a83af630caed95",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "9e1fb80a593f65546013fbad4508dffa0fb6e1038e51950dba125be67f31f4d3",
+      "target": "haystack/faiss/local"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "0f55cb0ede4787657c8d0f833efd4b61284758c16b5515d0b8eea21edf26c7d7",
+      "input": "29be16710f6b0e2585bc84f3154417300ec92d477ae5ae6a12ab5df9a8698b54",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "6463c339adddc2001b4200e398b26526ff28f4049a7c58fd15e5d4a3a2043a55",
+      "target": "haystack/opensearch/docker"
+    },
+    {
+      "case": "draft-and-empty",
+      "dataset": "filterable",
+      "fingerprint": "2dbb871b47fe2bdb309477c4361dea8c29ab31d5fc1adf645a4eb4249cf2413c",
+      "input": "ea1b2427d3790eb026fc5e211f0007603a9298f089cc27e2c98d19d6e0d430da",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "2b03ef7c27de224da38381042b3459a8391a2c316cc28c9fa672c6a44db64a91",
+      "target": "haystack/pgvector/docker"
+    },
+    {
+      "case": "draft-not-empty",
+      "dataset": "filterable",
+      "fingerprint": "6ac77830d5a6aca33c1094d2ebc3e01350dd983be8ca3054b5125844fcd20646",
+      "input": "256f99d770ce088a5d16c1ad9b1983e57acd6813f85e61cdd6a83af630caed95",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "f1e17e09e9d804685d732b54053d9b967ec36ff235f1fa45e6f61d690fede2c8",
+      "target": "haystack/pgvector/docker"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "0fcb23d29f6c4a0fb66339fa1c456a95ee008e66327369b9fdb5c4e10fde5213",
+      "input": "29be16710f6b0e2585bc84f3154417300ec92d477ae5ae6a12ab5df9a8698b54",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "642478dd94789d8b822409cff20afaa29b5a73271aaa518dde08c3206e3939da",
+      "target": "haystack/pgvector/docker"
+    },
+    {
+      "case": "not-with-nested-or",
+      "dataset": "filterable",
+      "fingerprint": "836ea2fd701c7254a7733fae3983da97b1699572cd3c04f9acb71224a87b33e1",
+      "input": "c4b105c53777a74ad6ffaaea8f11fbc3f8f082accf9e3d0f473c0ca06eba2785",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "bbf9b4f3bfd57e6517bfbad4a88c8cb198c9e411c03c1720b464db7812c27988",
+      "target": "haystack/pgvector/docker"
+    },
+    {
+      "case": "strong-not-operator",
+      "dataset": "filterable",
+      "fingerprint": "b11ca2faf1fb19a5ccd331973515ac73a6f24c8a721a91b4ecb06a9ec4d367c6",
+      "input": "a860ad7df2a93ee9b8a6b444252d1c03905d378c79eaa300dbb8b9f47135f975",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "d69c51bb587ae583a9993f3c3c204143b55a845ecd01e8408353b3e1379863e6",
+      "target": "haystack/pgvector/docker"
+    },
+    {
+      "case": "draft-and-empty",
+      "dataset": "filterable",
+      "fingerprint": "8c60bc0aea55d871cfd6dac083ca661978c64a7b19cf1d8c1e4420c687cf67d5",
+      "input": "3846e1a888aee2d662121ffec60c51701fc0bea87f9eb1e4e22fae6dea2e28a5",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "d9654da4597c7dc95bd18d572ce33e6e47b8aff91443bd7309df2eb58c761d4c",
+      "target": "haystack/qdrant/docker"
+    },
+    {
+      "case": "draft-not-empty",
+      "dataset": "filterable",
+      "fingerprint": "52955e9b8db6b5eb0ed735d190cb5449ced56739e3acc2d3a9bdb68cabb534a0",
+      "input": "3b472e3bef9cd77bf7ce71617944b3ecd47be0b46a72ce3e5398f2d06effcd42",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "c95528d7bf82bad98dd13ff56b00ef20bdacf4c35643160a137588cc679d0339",
+      "target": "haystack/qdrant/docker"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "cd0969eaa49308fa3176eab66d65966a23a200ddb06eeea01332fd7858ba40c1",
+      "input": "76b01be24a556a6ed3aa8412045d1bb1be2b73c5de86fb87bbab656518c232c3",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "c3ebcb5688ff4d8df67929678c03fb004345c3eaa32d2dd0aa84b35cff35d43c",
+      "target": "haystack/qdrant/docker"
+    },
+    {
+      "case": "draft-and-empty",
+      "dataset": "filterable",
+      "fingerprint": "8c60bc0aea55d871cfd6dac083ca661978c64a7b19cf1d8c1e4420c687cf67d5",
+      "input": "556c1a6224af04cd98a7b9ae6b9c7acd8fc6f6e70b4662e36e644ae63a6c71cd",
+      "kind": "exception",
+      "operation": "vector",
+      "output": "d9654da4597c7dc95bd18d572ce33e6e47b8aff91443bd7309df2eb58c761d4c",
+      "target": "haystack/qdrant/docker"
+    },
+    {
+      "case": "draft-not-empty",
+      "dataset": "filterable",
+      "fingerprint": "52955e9b8db6b5eb0ed735d190cb5449ced56739e3acc2d3a9bdb68cabb534a0",
+      "input": "122f8c74393fd664a96457c1adb300e589833e287586cec89ab6991d956dd3c1",
+      "kind": "exception",
+      "operation": "vector",
+      "output": "c95528d7bf82bad98dd13ff56b00ef20bdacf4c35643160a137588cc679d0339",
+      "target": "haystack/qdrant/docker"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "cd0969eaa49308fa3176eab66d65966a23a200ddb06eeea01332fd7858ba40c1",
+      "input": "6051f98e55db8f83ab66455906351332e7f7ec2eaa1aa3fe1ca1781ab45130ae",
+      "kind": "exception",
+      "operation": "vector",
+      "output": "c3ebcb5688ff4d8df67929678c03fb004345c3eaa32d2dd0aa84b35cff35d43c",
+      "target": "haystack/qdrant/docker"
+    },
+    {
+      "case": "draft-and-empty",
+      "dataset": "filterable",
+      "fingerprint": "8c60bc0aea55d871cfd6dac083ca661978c64a7b19cf1d8c1e4420c687cf67d5",
+      "input": "3846e1a888aee2d662121ffec60c51701fc0bea87f9eb1e4e22fae6dea2e28a5",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "d9654da4597c7dc95bd18d572ce33e6e47b8aff91443bd7309df2eb58c761d4c",
+      "target": "haystack/qdrant/local"
+    },
+    {
+      "case": "draft-not-empty",
+      "dataset": "filterable",
+      "fingerprint": "52955e9b8db6b5eb0ed735d190cb5449ced56739e3acc2d3a9bdb68cabb534a0",
+      "input": "3b472e3bef9cd77bf7ce71617944b3ecd47be0b46a72ce3e5398f2d06effcd42",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "c95528d7bf82bad98dd13ff56b00ef20bdacf4c35643160a137588cc679d0339",
+      "target": "haystack/qdrant/local"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "cd0969eaa49308fa3176eab66d65966a23a200ddb06eeea01332fd7858ba40c1",
+      "input": "76b01be24a556a6ed3aa8412045d1bb1be2b73c5de86fb87bbab656518c232c3",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "c3ebcb5688ff4d8df67929678c03fb004345c3eaa32d2dd0aa84b35cff35d43c",
+      "target": "haystack/qdrant/local"
+    },
+    {
+      "case": "draft-and-empty",
+      "dataset": "filterable",
+      "fingerprint": "8c60bc0aea55d871cfd6dac083ca661978c64a7b19cf1d8c1e4420c687cf67d5",
+      "input": "556c1a6224af04cd98a7b9ae6b9c7acd8fc6f6e70b4662e36e644ae63a6c71cd",
+      "kind": "exception",
+      "operation": "vector",
+      "output": "d9654da4597c7dc95bd18d572ce33e6e47b8aff91443bd7309df2eb58c761d4c",
+      "target": "haystack/qdrant/local"
+    },
+    {
+      "case": "draft-not-empty",
+      "dataset": "filterable",
+      "fingerprint": "52955e9b8db6b5eb0ed735d190cb5449ced56739e3acc2d3a9bdb68cabb534a0",
+      "input": "122f8c74393fd664a96457c1adb300e589833e287586cec89ab6991d956dd3c1",
+      "kind": "exception",
+      "operation": "vector",
+      "output": "c95528d7bf82bad98dd13ff56b00ef20bdacf4c35643160a137588cc679d0339",
+      "target": "haystack/qdrant/local"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "cd0969eaa49308fa3176eab66d65966a23a200ddb06eeea01332fd7858ba40c1",
+      "input": "6051f98e55db8f83ab66455906351332e7f7ec2eaa1aa3fe1ca1781ab45130ae",
+      "kind": "exception",
+      "operation": "vector",
+      "output": "c3ebcb5688ff4d8df67929678c03fb004345c3eaa32d2dd0aa84b35cff35d43c",
+      "target": "haystack/qdrant/local"
+    },
+    {
+      "case": "in-empty-list",
+      "dataset": "core",
+      "fingerprint": "80c57fc066b3df1b3a3665f33a36ecbf58f8484889d1898801989d4391910f96",
+      "input": "a03d5dea0641392cb6c3eb8eca7ce7fd07411ad5ec67ba11df9c966f6f6d8b64",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "2107e027c5064ebbe087127c32f8d64310745f21dd015d74fa1c67aaf62ea7fe",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "nested-key",
+      "dataset": "core",
+      "fingerprint": "96c723408938db87bdb2cfe0f61d27782692144d3bd2d703cc42c261b33c0d11",
+      "input": "173bc13eecc07b5bed104d261ee3f0b7881fe5dee279f6fefd0d37b063054eef",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "c32164a5ca5af629c442e3032b7e7fc5be053f7aed32c99421d9a4f48b177d02",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "draft-and-empty",
+      "dataset": "filterable",
+      "fingerprint": "0a00bf9c3bd59f96938a89b3e6535bc6bbba09d229ca864cd921ebd81ec0aef2",
+      "input": "ea1b2427d3790eb026fc5e211f0007603a9298f089cc27e2c98d19d6e0d430da",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "d3cc238af82c4a48e0b393859789070a78914e8a5854bbfc85effc82ac85fd6e",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "draft-in-empty-list",
+      "dataset": "filterable",
+      "fingerprint": "80c57fc066b3df1b3a3665f33a36ecbf58f8484889d1898801989d4391910f96",
+      "input": "e0b7c99048ba1f00077e1999826b6b9779c3dca96f2474e5a4b19d6242e2163f",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "2107e027c5064ebbe087127c32f8d64310745f21dd015d74fa1c67aaf62ea7fe",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "draft-not-empty",
+      "dataset": "filterable",
+      "fingerprint": "4ee7492aa1e712addc4380d2ac8b760add73e773a208915a18c036b3095e8cd3",
+      "input": "256f99d770ce088a5d16c1ad9b1983e57acd6813f85e61cdd6a83af630caed95",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "1f646280f5a67819b005b9eec3616dafca26ec2914a6f4a85a4592d75ce004b6",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "draft-not-in-empty-list",
+      "dataset": "filterable",
+      "fingerprint": "0a00bf9c3bd59f96938a89b3e6535bc6bbba09d229ca864cd921ebd81ec0aef2",
+      "input": "b74413e74ed9d2c11105acc5b48aaef631761fba91880ab8239d9e61016467a9",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "d3cc238af82c4a48e0b393859789070a78914e8a5854bbfc85effc82ac85fd6e",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "4ee7492aa1e712addc4380d2ac8b760add73e773a208915a18c036b3095e8cd3",
+      "input": "29be16710f6b0e2585bc84f3154417300ec92d477ae5ae6a12ab5df9a8698b54",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "1f646280f5a67819b005b9eec3616dafca26ec2914a6f4a85a4592d75ce004b6",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "strong-comparison-less-than-with-iso-date",
+      "dataset": "filterable",
+      "fingerprint": "cca3a8a3a5a65d5881842d8083074115b4fede77258118f75eb0b3fd7e068925",
+      "input": "4394cf3ed9300a00ba6ff1c3bc9bf7a7a98e9361f63d27ad313c49ab95d53e0d",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "a5cd0bad9a4856478f39a8e3d7e2da83bdba6ce97ec49844847e26efe66cb265",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "strong-not-operator",
+      "dataset": "filterable",
+      "fingerprint": "f61c1c3439224a6a5f016351ea1c464cacb269c989171d4e63a4f9a43372beb5",
+      "input": "a860ad7df2a93ee9b8a6b444252d1c03905d378c79eaa300dbb8b9f47135f975",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "28f8a497285672f18fe59dd278e29eb6761a12a6301640ae6aca95ce7f38d471",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "nested-and",
+      "dataset": "nested",
+      "fingerprint": "0267d6255c24dba6b9cdb34244acd1e5fa81cfe3af7317373099b8a02edb50e6",
+      "input": "d897b3b7a078d82e365973bb0538960694e95f9ad5ca981f9aadccc3dbbd7309",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "2e53e7c0dc4c77aea02f3c2476ebcb00ebc075785758aa07ccae7da967204fc3",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "nested-eq",
+      "dataset": "nested",
+      "fingerprint": "d1ac4e9d5edfc1c3b5c392acf7b44bd57b7440457296509bd0266e224d1e9c09",
+      "input": "f4743d80e93cca998342d8ba8a80cd68ee862e9e3bb624a82072174cc8d83d52",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "7b2241a03fe196e9b1a36740d4a150f549d7d503eacb526cc79d3bf2eb073944",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "nested-eq-3-levels",
+      "dataset": "nested",
+      "fingerprint": "55f2ce2fe6c1ae98456f4d3d0e10f4bb031b777d9762d1b19704917f3f029c0b",
+      "input": "44dc0ae67455e8d34a33368342b25ca63b58d01bcb640e1dc3c7f599e26428ee",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "908c870a1392236505815dd6c6994706a9cccb1f8d3b4de1738b6c11bc8a4812",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "nested-gt",
+      "dataset": "nested",
+      "fingerprint": "16ba00678095a907589420a0e41a6b3f2e92403872158522046b1cee49dd7e55",
+      "input": "52aa73b84aa3cc82c151b3193b815a403e5015c76166ab6fccc3136bf27dcaf3",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "b66adbe14174511d2fe3494b7620b9c8218b53b42baa3e50679375d8caa6d1ce",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "nested-in",
+      "dataset": "nested",
+      "fingerprint": "9f0adfef1489eedbd777a3e541396eec68eadaa4b69cd9e0ac3f475b8ac9007e",
+      "input": "5a2d96d1704b0eecfc37efaaf29c3d275c6179ae754b5fb353aec6409170678b",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "647261089182ba121820ce7286bdc852d3ccfc9ff983af4658aadedef7e1cb70",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "nested-ne",
+      "dataset": "nested",
+      "fingerprint": "32c4558fc4fbbe2d89e1d1dd605fad6ef3f417b80cc993069d62af866e3b04ea",
+      "input": "3ce980fc6f2e0d83ec1e87b8b8ed6497a643983db40865f852478b365250fc93",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "192b240a7e4688a90e22ec0db04be8d4d21a90c08c030203f4849f6039ec00d0",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "nested-not-in",
+      "dataset": "nested",
+      "fingerprint": "3da8ec41bd043632ad132191c44edd2889e3a8bdc7c6758062f6409fbe3735e0",
+      "input": "1dcc7a4ab6252aa04c79bfb934b25e1ab71d567117fef6269e62ab6d15934fd8",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "1556a3cc19c0d95c36678caa913215c96c7d494783c1fd467ee90bc9b0b1fdba",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "nested-eq-odd-shapes",
+      "dataset": "odd",
+      "fingerprint": "6e325787be94401ab983caf93da74228cf2e6e2978b5510b99f83c1f7a1271c1",
+      "input": "0da77e102617cc677ba8ac374e2613103c19292469816432c2b832d9db3839fb",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "6e738e6d28fe048ffd04619a9d9a7b6c36a882952cf079d736006ec8405644c7",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "nested-ne-odd-shapes",
+      "dataset": "odd",
+      "fingerprint": "7b1950dcbfb9e3fee0526dc9c4891ecee48f3f9a1cb3ed18557c99883d99bbc7",
+      "input": "a2a49c7c8ab1dadd51b756275f0fc0b5ee54083d0146420bd108b7f687382b90",
+      "kind": "exception",
+      "operation": "scan",
+      "output": "3ec6147bb42a7ac8e811618a7c518da683016d3cb6d72428ec865f0a6f309019",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "read-back",
+      "dataset": "core",
+      "fingerprint": "05867469ada8f0941ff81561629050f0e4970222481e9bbac73039195f8817e4",
+      "input": "292a4b7701f168cc770eb4b0894dd664187ff65c56522d3a9f3934c0d10da046",
+      "kind": "storage",
+      "operation": "storage",
+      "output": "3587274125eb2152d994fe3f462e438649a2a9accbf577198e3637d1c3609830",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "read-back",
+      "dataset": "filterable",
+      "fingerprint": "e752e925bed4f211c57182ce3b0fcb22e0f088d0ceeb3f8f323e58481d0e38c4",
+      "input": "9585b024726b600abf026ba5db5b9639f4aa223049f51a3549a53cca07cd3d32",
+      "kind": "storage",
+      "operation": "storage",
+      "output": "f8d496c1d2741fa7f02be5bb5d47e97041f0f597fe221e6e54e6ee3d4b2101f3",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "read-back",
+      "dataset": "nested",
+      "fingerprint": "c5b3af48d2108809c9d9dbd2234337d1c30968c850cce04f6731279dd4581946",
+      "input": "89de16719f96c4600879ffeac03d0070df71b13499dd4582372d664db07a6212",
+      "kind": "storage",
+      "operation": "storage",
+      "output": "86f296d5062bf75a0673fb1132f89fb6f79c3f4816b622ab2864bc143de5d7e7",
+      "target": "haystack/weaviate/docker"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "5780ef5c2e966d576fb0a1b3c22129cf964611ab4d15a9c2f5cdb03f74645e22",
+      "input": "6051f98e55db8f83ab66455906351332e7f7ec2eaa1aa3fe1ca1781ab45130ae",
+      "kind": "ids",
+      "operation": "vector",
+      "output": "3c01c997f78771a99d1470f2286fae066fad4e495184755b18011c591457b503",
+      "target": "langchain/qdrant/docker"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "5780ef5c2e966d576fb0a1b3c22129cf964611ab4d15a9c2f5cdb03f74645e22",
+      "input": "6051f98e55db8f83ab66455906351332e7f7ec2eaa1aa3fe1ca1781ab45130ae",
+      "kind": "ids",
+      "operation": "vector",
+      "output": "3c01c997f78771a99d1470f2286fae066fad4e495184755b18011c591457b503",
+      "target": "langchain/qdrant/local"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "0e2e98c20da7796071bbf428bd0bba874fb10f9da2e51e43df9f2411e607d4b8",
+      "input": "76b01be24a556a6ed3aa8412045d1bb1be2b73c5de86fb87bbab656518c232c3",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "800f82aca664d127fa9620e2d51f5198a71bd31558520b3ea2879c04a915d6b3",
+      "target": "native/qdrant/docker"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "7457ba6d5c84258a54c74ed6a1e6453a9a4ba1e2dd3db733cbc8fa93131563bf",
+      "input": "6051f98e55db8f83ab66455906351332e7f7ec2eaa1aa3fe1ca1781ab45130ae",
+      "kind": "ids",
+      "operation": "vector",
+      "output": "11a1177e7f16b3c42db84818e75cf378f2e60d33cbb1ed2ca1047ee934367c7a",
+      "target": "native/qdrant/docker"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "0e2e98c20da7796071bbf428bd0bba874fb10f9da2e51e43df9f2411e607d4b8",
+      "input": "76b01be24a556a6ed3aa8412045d1bb1be2b73c5de86fb87bbab656518c232c3",
+      "kind": "ids",
+      "operation": "scan",
+      "output": "800f82aca664d127fa9620e2d51f5198a71bd31558520b3ea2879c04a915d6b3",
+      "target": "native/qdrant/local"
+    },
+    {
+      "case": "draft-or-empty",
+      "dataset": "filterable",
+      "fingerprint": "7457ba6d5c84258a54c74ed6a1e6453a9a4ba1e2dd3db733cbc8fa93131563bf",
+      "input": "6051f98e55db8f83ab66455906351332e7f7ec2eaa1aa3fe1ca1781ab45130ae",
+      "kind": "ids",
+      "operation": "vector",
+      "output": "11a1177e7f16b3c42db84818e75cf378f2e60d33cbb1ed2ca1047ee934367c7a",
+      "target": "native/qdrant/local"
+    }
+  ],
+  "fresh_collections": 2056,
+  "historical_controller": "266d6a770afee91cfba8184eabadc55a0c57f9ef73b4df9a7bae00d7984ff1df",
+  "historical_platform": [
+    "Linux",
+    "x86_64",
+    "CPython",
+    "3.14.11"
+  ],
+  "lock_size": 140,
+  "reference_kind": "historical GitHub Actions archive",
+  "runs": {
+    "full": {
+      "base": "7bd7054ad0af10b93b9b97946c92bfa90a6f03c9",
+      "base_seconds": 144.386,
+      "case_revision": "3f228d23e656266106210883321b6e63d75e301106f5a401f11fa32fca1202dd",
+      "changed_observations": [
+        {
+          "case": "tie",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ]
+          ],
+          "new_digest": "b66af84deb5b4830307e6813a057d5ec4b1b025b16d51a0577a6fb5cacf883a8",
+          "old_digest": "c74eab6e36f2e5c2a14a458dcc74b3b7272f5032b3df6e76a85761b5729365cf",
+          "operation": "retrieval",
+          "side": "base",
+          "target": "haystack/qdrant/docker"
+        },
+        {
+          "case": "approximate",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ],
+            [
+              "recall_at_k"
+            ],
+            [
+              "shortfall"
+            ]
+          ],
+          "new_digest": "46f13344ec4977a32c84bf49cc66463b83413797bbe9bb55598951fcd7bed2c9",
+          "old_digest": "9de78e78c624ed5dfc1f1cb1a0a0d10dbca4374c63be3fbca772298aeea8a448",
+          "operation": "retrieval",
+          "side": "base",
+          "target": "langchain/qdrant/docker"
+        },
+        {
+          "case": "approximate",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ],
+            [
+              "recall_at_k"
+            ],
+            [
+              "shortfall"
+            ]
+          ],
+          "new_digest": "d98cc25608bb3316cc71f3b06e13d314918f9b8c8be446197cb30f6727f62b79",
+          "old_digest": "28875cb23204e216345d14cafa0735795ca09f7ceb38af030b58412b87455afc",
+          "operation": "retrieval",
+          "side": "head",
+          "target": "langchain/qdrant/docker"
+        },
+        {
+          "case": "tie",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ]
+          ],
+          "new_digest": "c74eab6e36f2e5c2a14a458dcc74b3b7272f5032b3df6e76a85761b5729365cf",
+          "old_digest": "b66af84deb5b4830307e6813a057d5ec4b1b025b16d51a0577a6fb5cacf883a8",
+          "operation": "retrieval",
+          "side": "head",
+          "target": "langchain/qdrant/docker"
+        },
+        {
+          "case": "approximate",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ],
+            [
+              "recall_at_k"
+            ],
+            [
+              "shortfall"
+            ]
+          ],
+          "new_digest": "599e95612805e63affbd1cbb8c529e7a9e8ad66315a346f562fe588c5d89c311",
+          "old_digest": "34a6976daee3669ab0322ebed8ecafc68266e3b9212b330cb6e873ba0dcd6c95",
+          "operation": "retrieval",
+          "side": "base",
+          "target": "native/qdrant/docker"
+        },
+        {
+          "case": "approximate",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ],
+            [
+              "recall_at_k"
+            ]
+          ],
+          "new_digest": "0d3859bf4162f12e0914a38415f4c4f852e6731715addcd5a06b605e1c7191eb",
+          "old_digest": "60787fb0683f261c2f9fc45412ff5454a2c9702604ad143b9795a4861b11b09c",
+          "operation": "retrieval",
+          "side": "head",
+          "target": "native/qdrant/docker"
+        },
+        {
+          "case": "tie",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ]
+          ],
+          "new_digest": "c74eab6e36f2e5c2a14a458dcc74b3b7272f5032b3df6e76a85761b5729365cf",
+          "old_digest": "b66af84deb5b4830307e6813a057d5ec4b1b025b16d51a0577a6fb5cacf883a8",
+          "operation": "retrieval",
+          "side": "base",
+          "target": "native/qdrant/docker"
+        },
+        {
+          "case": "tie",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ]
+          ],
+          "new_digest": "c74eab6e36f2e5c2a14a458dcc74b3b7272f5032b3df6e76a85761b5729365cf",
+          "old_digest": "b66af84deb5b4830307e6813a057d5ec4b1b025b16d51a0577a6fb5cacf883a8",
+          "operation": "retrieval",
+          "side": "head",
+          "target": "native/qdrant/docker"
+        }
+      ],
+      "evidence": {
+        "base.json": "d341cfdf829942232a6c5bf39ae398ede2ac3a83dcf473c1c515e4a90752280c",
+        "head.json": "6e0626828f19d8ff92bf1f67e770e4deb203c5d991cb0ac76f2e0d8791d9c218",
+        "junit.xml": "99a88702457837fa4e119027ae42303e5bf5cf3ae691467456992cb655143392",
+        "report.md": "6fd814fc65c70a7e6146fbb12903338094106967f9196eb3e405cc5f8590e807",
+        "results.json": "70940db94f21fee27b38c9f36b6f638993f16f02e9acc21383aac856328047db"
+      },
+      "exit_code": 3,
+      "finished": "2026-12-28T08:24:54.576952+00:00",
+      "fresh_observation_digests": {
+        "base": "67d1c5afa628ff5397e9f189f68b80c9d04377e8e32359aa8795a9273ed18896",
+        "head": "52f8c68b03c5ac19451668ef11c2e9f464fefab64af1083dcc55a6fbd7b463a2"
+      },
+      "head": "46adb9e8fbfd98503753a2d9c42c169d53af1b4b",
+      "head_seconds": 141.687,
+      "historical_metrics": {
+        "base": [
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p1420"
+            ],
+            "recall": 0.5,
+            "scores": [
+              2047.0,
+              1421.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2020"
+            ],
+            "recall": 0.0,
+            "scores": [
+              2021.0
+            ],
+            "shortfall": 1,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/local"
+          }
+        ],
+        "head": [
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2030"
+            ],
+            "recall": 0.5,
+            "scores": [
+              2047.0,
+              2031.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2034"
+            ],
+            "recall": 0.5,
+            "scores": [
+              2047.0,
+              2035.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/local"
+          }
+        ]
+      },
+      "judgments": {
+        "inapplicable": 116,
+        "pre_existing": 69,
+        "unchanged": 1131
+      },
+      "junit": {
+        "errors": "0",
+        "failures": "0",
+        "name": "filter-diff review",
+        "skipped": "186",
+        "tests": "1317"
+      },
+      "matched_failure_count": 69,
+      "metrics": {
+        "base": [
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2038"
+            ],
+            "recall": 0.0,
+            "scores": [
+              2039.0
+            ],
+            "shortfall": 1,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p1982"
+            ],
+            "recall": 0.5,
+            "scores": [
+              2047.0,
+              1983.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/local"
+          }
+        ],
+        "head": [
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p1720"
+            ],
+            "recall": 0.0,
+            "scores": [
+              1721.0
+            ],
+            "shortfall": 1,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/local"
+          }
+        ]
+      },
+      "raw_field_differences": {
+        "base": {
+          "controller_python": 24,
+          "postgresql_build_architecture": 4,
+          "retrieval/approximate": 6,
+          "retrieval/tie": 4,
+          "temporary_shard_name": 2
+        },
+        "head": {
+          "controller_python": 24,
+          "postgresql_build_architecture": 4,
+          "retrieval/approximate": 6,
+          "retrieval/tie": 4,
+          "temporary_shard_name": 2
+        },
+        "pair": {
+          "retrieval/approximate": 6,
+          "retrieval/tie": 4,
+          "temporary_shard_name": 2
+        }
+      },
+      "reference_run": "52241948161",
+      "reference_zip_sha256": "efea16d4da58b3cbe854dce96c7ea5bfad30ab158f8f0d8e9a369d3eb14792c6",
+      "replay_identity": "9aa8eeb9d26698a8783c95d647098b0fbdaa528c9700c2af3273ccef0ec08ac3",
+      "review": [
+        "Dependency inputs changed; verify the proposed pins separately",
+        "Expectations, coverage or review rules changed"
+      ],
+      "sdk_versions": [
+        "1.20.0",
+        "1.20.0"
+      ],
+      "seconds": 288.248,
+      "side_differences": {
+        "base": 4,
+        "head": 4
+      },
+      "started": "2026-12-28T08:20:06.316548+00:00",
+      "status": {
+        "base": {
+          "failure": 69,
+          "inapplicable": 116,
+          "observed": 336,
+          "pass": 795
+        },
+        "head": {
+          "failure": 69,
+          "inapplicable": 116,
+          "observed": 336,
+          "pass": 795
+        }
+      }
+    },
+    "sweep": {
+      "base": "46adb9e8fbfd98503753a2d9c42c169d53af1b4b",
+      "base_seconds": 142.379,
+      "case_revision": "3f228d23e656266106210883321b6e63d75e301106f5a401f11fa32fca1202dd",
+      "changed_observations": [
+        {
+          "case": "tie",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ]
+          ],
+          "new_digest": "b66af84deb5b4830307e6813a057d5ec4b1b025b16d51a0577a6fb5cacf883a8",
+          "old_digest": "c74eab6e36f2e5c2a14a458dcc74b3b7272f5032b3df6e76a85761b5729365cf",
+          "operation": "retrieval",
+          "side": "base",
+          "target": "haystack/qdrant/docker"
+        },
+        {
+          "case": "approximate",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ]
+          ],
+          "new_digest": "7467b36cd139e1061b1faa1d6711684871a3a4cb6cc4c984757086b65c4a5c20",
+          "old_digest": "60787fb0683f261c2f9fc45412ff5454a2c9702604ad143b9795a4861b11b09c",
+          "operation": "retrieval",
+          "side": "base",
+          "target": "langchain/qdrant/docker"
+        },
+        {
+          "case": "approximate",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ],
+            [
+              "recall_at_k"
+            ],
+            [
+              "shortfall"
+            ]
+          ],
+          "new_digest": "7ccb71bff9e22154cc265b837d9e36e2633510bd81cfa9dd1d8af22208c02f47",
+          "old_digest": "2f331f3ec092e8ec92939f08c8df0f655f0154117705261fa75ae5bc408d6b80",
+          "operation": "retrieval",
+          "side": "head",
+          "target": "langchain/qdrant/docker"
+        },
+        {
+          "case": "tie",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ]
+          ],
+          "new_digest": "c74eab6e36f2e5c2a14a458dcc74b3b7272f5032b3df6e76a85761b5729365cf",
+          "old_digest": "b66af84deb5b4830307e6813a057d5ec4b1b025b16d51a0577a6fb5cacf883a8",
+          "operation": "retrieval",
+          "side": "head",
+          "target": "langchain/qdrant/docker"
+        },
+        {
+          "case": "approximate",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ],
+            [
+              "recall_at_k"
+            ],
+            [
+              "shortfall"
+            ]
+          ],
+          "new_digest": "b8b23c1cbc760e7d6494c117e63322b04accedea24b12d297047a5d17fee4708",
+          "old_digest": "a127945e82afafed3dcebd30ec888a9ed8ffe62fa65a8ccb4d14e04e2ecc9dfa",
+          "operation": "retrieval",
+          "side": "base",
+          "target": "native/qdrant/docker"
+        },
+        {
+          "case": "approximate",
+          "dataset": "behaviors",
+          "fields": [
+            [
+              "ids"
+            ]
+          ],
+          "new_digest": "599e95612805e63affbd1cbb8c529e7a9e8ad66315a346f562fe588c5d89c311",
+          "old_digest": "2f331f3ec092e8ec92939f08c8df0f655f0154117705261fa75ae5bc408d6b80",
+          "operation": "retrieval",
+          "side": "head",
+          "target": "native/qdrant/docker"
+        }
+      ],
+      "evidence": {
+        "base.json": "67ff60ae12ddbe93e32f113226cc1936448be151047f195f9f6804197fe4a15c",
+        "head.json": "3208dbadbca2c15631eefafbefa2ff9c574635ca237f0be3092a79b6f9c129f9",
+        "junit.xml": "7e501fd12037f1863c139adb2b7edec41baa850f12166475757889a49fca526e",
+        "report.md": "bb1979d33c65248a8cb2af2e9781ddd9f0071fe2efe616f3a118e1bf0f518dec",
+        "results.json": "0562dcd413d6fc083f459506cacb32717fb16bf20f3a556d5b1b26c588f6d055"
+      },
+      "exit_code": 3,
+      "finished": "2026-12-28T08:29:55.029008+00:00",
+      "fresh_observation_digests": {
+        "base": "bce431e19e03a2e72d5570e8e76cd6357e1eceb13ad6aec489c106b23b0d1b1a",
+        "head": "3f00d828b376c5581547d0a2a1604c2037953a227c071fc2284b8cfeb6c114e5"
+      },
+      "head": "46adb9e8fbfd98503753a2d9c42c169d53af1b4b",
+      "head_seconds": 140.523,
+      "historical_metrics": {
+        "base": [
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2034"
+            ],
+            "recall": 0.5,
+            "scores": [
+              2047.0,
+              2035.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2018"
+            ],
+            "recall": 0.5,
+            "scores": [
+              2047.0,
+              2019.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/local"
+          }
+        ],
+        "head": [
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p1976"
+            ],
+            "recall": 0.5,
+            "scores": [
+              2047.0,
+              1977.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p1976"
+            ],
+            "recall": 0.5,
+            "scores": [
+              2047.0,
+              1977.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/local"
+          }
+        ]
+      },
+      "judgments": {
+        "inapplicable": 116,
+        "pre_existing": 69,
+        "unchanged": 1131
+      },
+      "junit": {
+        "errors": "0",
+        "failures": "0",
+        "name": "filter-diff review",
+        "skipped": "186",
+        "tests": "1317"
+      },
+      "matched_failure_count": 69,
+      "metrics": {
+        "base": [
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p1850"
+            ],
+            "recall": 0.5,
+            "scores": [
+              2047.0,
+              1851.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2012"
+            ],
+            "recall": 0.0,
+            "scores": [
+              2013.0
+            ],
+            "shortfall": 1,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/local"
+          }
+        ],
+        "head": [
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "haystack/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "a"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p1576"
+            ],
+            "recall": 0.0,
+            "scores": [
+              1577.0
+            ],
+            "shortfall": 1,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "langchain/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "langchain/qdrant/local"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p1982"
+            ],
+            "recall": 0.5,
+            "scores": [
+              2047.0,
+              1983.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "approximate-spread",
+            "exact": [
+              "p2046",
+              "p2044"
+            ],
+            "ids": [
+              "p2046",
+              "p2044"
+            ],
+            "recall": 1.0,
+            "scores": [
+              2047.0,
+              2045.0
+            ],
+            "shortfall": 0,
+            "target": "native/qdrant/docker"
+          },
+          {
+            "case": "tie",
+            "ids": [
+              "d",
+              "b"
+            ],
+            "scores": [
+              3.0,
+              2.0
+            ],
+            "target": "native/qdrant/local"
+          }
+        ]
+      },
+      "raw_field_differences": {
+        "base": {
+          "controller_python": 24,
+          "postgresql_build_architecture": 4,
+          "retrieval/approximate": 6,
+          "retrieval/tie": 2,
+          "temporary_shard_name": 2
+        },
+        "head": {
+          "controller_python": 24,
+          "postgresql_build_architecture": 4,
+          "retrieval/approximate": 6,
+          "retrieval/tie": 2,
+          "temporary_shard_name": 2
+        },
+        "pair": {
+          "retrieval/approximate": 6,
+          "retrieval/tie": 2,
+          "sdk_pin": 6,
+          "temporary_shard_name": 2
+        }
+      },
+      "reference_run": "52243248383",
+      "reference_zip_sha256": "1427a93f4f70c67e2ade637b2936c9763ac8e67279e02ba5805e50f60cb3334e",
+      "replay_identity": "eeb970cee803ff01ef2cf0857a6c6b724f786cb5d72832a750e4d497bba05ef5",
+      "review": [
+        "Explicit head dependency environment"
+      ],
+      "sdk_versions": [
+        "1.20.0",
+        "1.21.0"
+      ],
+      "seconds": 284.078,
+      "side_differences": {
+        "base": 3,
+        "head": 3
+      },
+      "started": "2026-12-28T08:25:10.938588+00:00",
+      "status": {
+        "base": {
+          "failure": 69,
+          "inapplicable": 116,
+          "observed": 336,
+          "pass": 795
+        },
+        "head": {
+          "failure": 69,
+          "inapplicable": 116,
+          "observed": 336,
+          "pass": 795
+        }
+      }
+    }
+  },
+  "schema": "filter-diff/matrix-reconciliation-1",
+  "seed_range": [
+    1,
+    64
+  ],
+  "server": "qdrant/qdrant:v1.20.0@sha256:9bfc89f9914fc14876a88c05270685921a55b8877b254a98bcc1cc2f0a424cd2",
+  "snapshot_file_count": 125,
+  "source_changes": [
+    ".github/workflows/ci.yml",
+    "README.md",
+    "ROADMAP.md",
+    "docs/ADAPTER_GUIDE.md",
+    "docs/PHASE5.md",
+    "docs/PHASE5_RESULTS.md",
+    "docs/repro/phase5-diagnostics.json",
+    "pyproject.toml",
+    "scripts/verify_compat_browser.py",
+    "scripts/verify_compat_live.py",
+    "src/filter_diff/compat/__init__.py",
+    "src/filter_diff/compat/assets/index.html",
+    "src/filter_diff/compat/capture.py",
+    "src/filter_diff/compat/command.py",
+    "src/filter_diff/compat/data/1.20.1.json",
+    "src/filter_diff/compat/data/1.21.0.json",
+    "src/filter_diff/compat/data/14.0.0.json",
+    "src/filter_diff/compat/data/14.0.1.json",
+    "src/filter_diff/compat/data/14.0.2.json",
+    "src/filter_diff/compat/data/15.0.0.json",
+    "src/filter_diff/compat/data/15.0.1.json",
+    "src/filter_diff/compat/data/ecosystem.json",
+    "src/filter_diff/compat/data/history.json",
+    "src/filter_diff/compat/data/manifest.json",
+    "src/filter_diff/compat/data/memory.json",
+    "src/filter_diff/compat/data/sources.json",
+    "src/filter_diff/compat/evidence.py",
+    "src/filter_diff/compat/file_search.py",
+    "src/filter_diff/compat/history.py",
+    "src/filter_diff/compat/locks/ecosystem.txt",
+    "src/filter_diff/compat/locks/memory.txt",
+    "src/filter_diff/compat/memory.py",
+    "src/filter_diff/compat/releases.py",
+    "src/filter_diff/compat/report.py",
+    "src/filter_diff/compat/vectors.py",
+    "tests/test_compat.py",
+    "tests/test_compat_probes.py"
+  ],
+  "source_tree": "46adb9e8fbfd98503753a2d9c42c169d53af1b4b",
+  "subject_kind": "local Git tree without a commit"
+}

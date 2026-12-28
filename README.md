@@ -4,6 +4,10 @@ Compare metadata filters across Haystack stores with `filter-diff run`. Add `--c
 
 Run `filter-diff run --suite all --check --targets haystack/faiss` for the original catalog and all 20 migrated kit tests. The default target selection stays local. See the [setup and pytest guide](docs/PHASE1.md), [case inventory](docs/CASE_INVENTORY.md) and [seven-store results](docs/PHASE1_RESULTS.md).
 
+## Explore compatibility offline
+
+Install the wheel or run `python -m pip install .`. Run `filter-diff-compat build --out report/compat` in a fresh directory and open `index.html`. The bundled, reviewed corpus includes the final Phase 4 matrices, LlamaIndex and Chroma controls, local memory experiments and release comparisons. A successful build validates the evidence. Individual contracts can still fail. See the [Phase 5 guide](docs/PHASE5.md) and [measured results](docs/PHASE5_RESULTS.md). No integration SDK, external store or credential is needed to browse it.
+
 ## Check storage, mutations and retrieval
 
 Run the [six behavior suites](docs/PHASE4.md) against trusted installed Qdrant clients. The local command uses private in-memory stores. Add `--mode all` for disposable servers and indexed retrieval.

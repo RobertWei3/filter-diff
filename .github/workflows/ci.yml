@@ -40,6 +40,7 @@ jobs:
         run: |
           filter-diff review --help
           filter-diff behaviors --help
+          filter-diff-compat build --out "$RUNNER_TEMP/compat-offline"
           python -I - <<'PY'
           from filter_diff.cases import load_suite
           from filter_diff.review.isolation import HERE

@@ -1,0 +1,978 @@
+{
+  "schema": "filter-diff/diagnostic-1",
+  "chroma": {
+    "fixture": "docs/repro/chroma-path.yaml",
+    "sha256": "8bad5a700b0e6aaebaf215ba6364f7868b14bbbc832c6b8d800f13203053728d",
+    "versions": {
+      "haystack-ai": "3.6.0",
+      "chroma-haystack": "6.0.2",
+      "chromadb": "1.5.9"
+    },
+    "storage_changes": {},
+    "cases": [
+      {
+        "case": {
+          "id": "flat-team",
+          "group": "chroma-path",
+          "filter": {
+            "field": "team",
+            "op": "==",
+            "value": "search"
+          },
+          "why": "",
+          "expected_ids": [
+            "top-only"
+          ]
+        },
+        "reference": [
+          "top-only"
+        ],
+        "actual": [
+          "top-only"
+        ]
+      },
+      {
+        "case": {
+          "id": "absent-author-team",
+          "group": "chroma-path",
+          "filter": {
+            "field": "author.team",
+            "op": "==",
+            "value": "search"
+          },
+          "why": "",
+          "expected_ids": []
+        },
+        "reference": [],
+        "actual": [
+          "top-only"
+        ]
+      }
+    ],
+    "command": "filter-diff run --targets haystack/chroma --cases docs/repro/chroma-path.yaml --check --out report/flat-team"
+  },
+  "empty_or": {
+    "fixture": "docs/repro/empty-or.yaml",
+    "sha256": "dc85203c9931205d76ce6385a607f157fb04570f866bc2af276896de3b499acf",
+    "rows": [
+      {
+        "target": "haystack/qdrant/local",
+        "case": "empty-or",
+        "operation": "scan",
+        "expected_ids": [],
+        "ids": null,
+        "sdk_filters": [],
+        "sdk_ids": [],
+        "stage": "framework_translation",
+        "error_type": "FilterError",
+        "status": "failure"
+      },
+      {
+        "target": "haystack/qdrant/local",
+        "case": "empty-or",
+        "operation": "vector",
+        "expected_ids": [],
+        "ids": null,
+        "sdk_filters": [],
+        "sdk_ids": [],
+        "stage": "framework_translation",
+        "error_type": "FilterError",
+        "status": "failure"
+      },
+      {
+        "target": "haystack/qdrant/docker",
+        "case": "empty-or",
+        "operation": "scan",
+        "expected_ids": [],
+        "ids": null,
+        "sdk_filters": [],
+        "sdk_ids": [],
+        "stage": "framework_translation",
+        "error_type": "FilterError",
+        "status": "failure"
+      },
+      {
+        "target": "haystack/qdrant/docker",
+        "case": "empty-or",
+        "operation": "vector",
+        "expected_ids": [],
+        "ids": null,
+        "sdk_filters": [],
+        "sdk_ids": [],
+        "stage": "framework_translation",
+        "error_type": "FilterError",
+        "status": "failure"
+      },
+      {
+        "target": "langchain/qdrant/local",
+        "case": "empty-or",
+        "operation": "scan",
+        "expected_ids": [],
+        "ids": null,
+        "status": "inapplicable",
+        "reason": "QdrantVectorStore has no complete metadata-only filtered scan."
+      },
+      {
+        "target": "langchain/qdrant/local",
+        "case": "empty-or",
+        "operation": "vector",
+        "expected_ids": [],
+        "ids": [
+          "one"
+        ],
+        "sdk_filters": [
+          {
+            "should": []
+          }
+        ],
+        "sdk_ids": [
+          "one"
+        ],
+        "stage": "result",
+        "status": "failure"
+      },
+      {
+        "target": "langchain/qdrant/docker",
+        "case": "empty-or",
+        "operation": "scan",
+        "expected_ids": [],
+        "ids": null,
+        "status": "inapplicable",
+        "reason": "QdrantVectorStore has no complete metadata-only filtered scan."
+      },
+      {
+        "target": "langchain/qdrant/docker",
+        "case": "empty-or",
+        "operation": "vector",
+        "expected_ids": [],
+        "ids": [
+          "one"
+        ],
+        "sdk_filters": [
+          {
+            "should": []
+          }
+        ],
+        "sdk_ids": [
+          "one"
+        ],
+        "stage": "result",
+        "status": "failure"
+      },
+      {
+        "target": "native/qdrant/local",
+        "case": "empty-or",
+        "operation": "scan",
+        "expected_ids": [],
+        "ids": [
+          "one"
+        ],
+        "sdk_filters": [
+          {
+            "should": []
+          }
+        ],
+        "sdk_ids": [
+          "one"
+        ],
+        "stage": "result",
+        "status": "failure"
+      },
+      {
+        "target": "native/qdrant/local",
+        "case": "empty-or",
+        "operation": "vector",
+        "expected_ids": [],
+        "ids": [
+          "one"
+        ],
+        "sdk_filters": [
+          {
+            "should": []
+          }
+        ],
+        "sdk_ids": [
+          "one"
+        ],
+        "stage": "result",
+        "status": "failure"
+      },
+      {
+        "target": "native/qdrant/docker",
+        "case": "empty-or",
+        "operation": "scan",
+        "expected_ids": [],
+        "ids": [
+          "one"
+        ],
+        "sdk_filters": [
+          {
+            "should": []
+          }
+        ],
+        "sdk_ids": [
+          "one"
+        ],
+        "stage": "result",
+        "status": "failure"
+      },
+      {
+        "target": "native/qdrant/docker",
+        "case": "empty-or",
+        "operation": "vector",
+        "expected_ids": [],
+        "ids": [
+          "one"
+        ],
+        "sdk_filters": [
+          {
+            "should": []
+          }
+        ],
+        "sdk_ids": [
+          "one"
+        ],
+        "stage": "result",
+        "status": "failure"
+      }
+    ],
+    "command": "filter-diff compare --cases docs/repro/empty-or.yaml --mode all --check --out report/empty-logical-group"
+  },
+  "weaviate": [
+    {
+      "server": "1.41.3",
+      "utc": false,
+      "schema": {
+        "name": [
+          "text",
+          "word"
+        ],
+        "date": [
+          "text",
+          "word"
+        ]
+      },
+      "checks": {
+        "strong-and-operator": {
+          "expected": [
+            "foo0"
+          ],
+          "actual": [
+            "foo0"
+          ],
+          "passed": true
+        },
+        "strong-not-operator": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": false
+        },
+        "strong-comparison-less-than-with-iso-date": {
+          "expected": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "actual": [
+            "foobar0",
+            "foobar1",
+            "foobar2"
+          ],
+          "passed": false
+        },
+        "native-not": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": true
+        },
+        "expanded-not": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": false
+        },
+        "native-date": {
+          "expected": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "actual": [
+            "foobar0",
+            "foobar1",
+            "foobar2"
+          ],
+          "passed": false
+        }
+      },
+      "versions": {
+        "haystack-ai": "3.6.0",
+        "weaviate-haystack": "8.2.2",
+        "weaviate-client": "4.25.1"
+      }
+    },
+    {
+      "server": "1.41.3",
+      "utc": true,
+      "schema": {
+        "name": [
+          "text",
+          "word"
+        ],
+        "date": [
+          "date",
+          null
+        ]
+      },
+      "checks": {
+        "strong-and-operator": {
+          "expected": [
+            "foo0"
+          ],
+          "actual": [
+            "foo0"
+          ],
+          "passed": true
+        },
+        "strong-not-operator": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": false
+        },
+        "strong-comparison-less-than-with-iso-date": {
+          "expected": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "actual": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "passed": true
+        },
+        "native-not": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": true
+        },
+        "expanded-not": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": false
+        },
+        "native-date": {
+          "expected": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "actual": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "passed": true
+        }
+      },
+      "versions": {
+        "haystack-ai": "3.6.0",
+        "weaviate-haystack": "8.2.2",
+        "weaviate-client": "4.25.1"
+      }
+    },
+    {
+      "server": "1.41.3",
+      "utc": false,
+      "schema": {
+        "name": [
+          "text",
+          "field"
+        ],
+        "date": [
+          "text",
+          "word"
+        ]
+      },
+      "checks": {
+        "strong-and-operator": {
+          "expected": [
+            "foo0"
+          ],
+          "actual": [
+            "foo0"
+          ],
+          "passed": true
+        },
+        "strong-not-operator": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": true
+        },
+        "strong-comparison-less-than-with-iso-date": {
+          "expected": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "actual": [
+            "foobar0",
+            "foobar1",
+            "foobar2"
+          ],
+          "passed": false
+        },
+        "native-not": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": true
+        },
+        "expanded-not": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": true
+        },
+        "native-date": {
+          "expected": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "actual": [
+            "foobar0",
+            "foobar1",
+            "foobar2"
+          ],
+          "passed": false
+        }
+      },
+      "versions": {
+        "haystack-ai": "3.6.0",
+        "weaviate-haystack": "8.2.2",
+        "weaviate-client": "4.25.1"
+      }
+    },
+    {
+      "server": "1.41.3",
+      "utc": true,
+      "schema": {
+        "name": [
+          "text",
+          "field"
+        ],
+        "date": [
+          "date",
+          null
+        ]
+      },
+      "checks": {
+        "strong-and-operator": {
+          "expected": [
+            "foo0"
+          ],
+          "actual": [
+            "foo0"
+          ],
+          "passed": true
+        },
+        "strong-not-operator": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": true
+        },
+        "strong-comparison-less-than-with-iso-date": {
+          "expected": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "actual": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "passed": true
+        },
+        "native-not": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": true
+        },
+        "expanded-not": {
+          "expected": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "actual": [
+            "bar0",
+            "bar1",
+            "bar2",
+            "foo1",
+            "foo2",
+            "foobar0",
+            "foobar1",
+            "foobar2",
+            "missing0",
+            "missing1",
+            "missing2",
+            "ones0",
+            "ones1",
+            "ones2",
+            "zeros0",
+            "zeros1",
+            "zeros2"
+          ],
+          "passed": true
+        },
+        "native-date": {
+          "expected": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "actual": [
+            "foo0",
+            "foo1",
+            "foo2"
+          ],
+          "passed": true
+        }
+      },
+      "versions": {
+        "haystack-ai": "3.6.0",
+        "weaviate-haystack": "8.2.2",
+        "weaviate-client": "4.25.1"
+      }
+    }
+  ],
+  "weaviate_reproduction": {
+    "command": "python scripts/probe_weaviate.py",
+    "inputs": {
+      "scripts/probe_weaviate.py": "56adda9345ed35e9597d5131ff4fc22ee7b513a6fbffa0548e2daabea8e6a244",
+      "cases/filterable.yaml": "7340f3b5714d26f10368c0cf99e0cf89c863b84ac45125cc3f416f2ca0fd4ce3"
+    },
+    "cases": [
+      "strong-and-operator",
+      "strong-not-operator",
+      "strong-comparison-less-than-with-iso-date"
+    ],
+    "controls": [
+      "native-not",
+      "expanded-not",
+      "native-date"
+    ],
+    "configuration": {
+      "utc": [
+        false,
+        true
+      ],
+      "tokenization": [
+        "word",
+        "field"
+      ]
+    }
+  }
+}

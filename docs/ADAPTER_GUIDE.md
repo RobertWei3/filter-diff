@@ -31,3 +31,9 @@ python -m pytest -q tests/live_qdrant.py
 The fake adapter tests exercise failures at setup, write, read-back, translation and query, result loss, ties, approximate retrieval, pagination, reporting and replay. The live mapping test changes one field in a test subclass and requires exactly one affected result. The last command also starts isolated containers and verifies concurrent interruption and startup failure cleanup.
 
 For each new path, repeat both controls in both modes, then use the [full comparison procedure](PHASE2.md). Verify the first divergent field, captured SDK IDs, collection ownership and version metadata. The Phase 2 evidence verifier intentionally targets the original six paths and catalog.
+
+## Opt-in compatibility paths
+
+Use [the separate registry](../src/filter_diff/compat/vectors.py) for the fixed scalar vector experiment. The original registry defines the Phase 2 matrix, review targets and behavior driver. Registering additional paths there changes historical selection. Implement write, independent read-back, real public retrieval, trace and idempotent teardown. Preserve SDK order and repeated IDs through the scoring boundary. Scope any interception to the private instance and restore methods in a finally block. Declare unsupported operations before invoking the adapter. Define distance, score conversion, input types, candidate count, order and ties against the fixture. A bounded get without a continuation cursor cannot establish exhaustive scanning.
+
+Run `python -m pytest -q tests/test_compat*.py` before the [live procedures](PHASE5.md). Add a positive result, a higher ranked excluded item, a zero-match request and a fault that independently violates the contract for each new path. Use the public integration for operations. Restrict native diagnostic calls to setup, inspection, independent controls and cleanup. Memory and managed retrieval use separate plans.

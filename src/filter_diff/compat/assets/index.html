@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Compatibility evidence · filter-diff</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#152e40;background:#f5f8fb;font:15px/1.46 system-ui,sans-serif}
+header{background:#12374a;color:white;padding:15px 4%;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+header b{font:600 18px ui-monospace,monospace;letter-spacing:-.6px;margin-right:auto}
+header a{color:#e0f6fc}
+a{color:#075a86;text-underline-offset:3px}
+main{max-width:1550px;margin:auto;padding:2.5% 4%}
+h1{font-size:clamp(26px,3.1vw,43px);line-height:1.1;letter-spacing:-1.4px;margin:0 0 12px}
+h2{font-size:21px;overflow-wrap:anywhere;letter-spacing:-.5px;margin:5px 0 10px}
+p{margin:6px 0 15px;color:#465f71}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #b6c9d4;border-radius:5px;padding:7px;min-width:0}
+button,summary,select{cursor:pointer}
+button:hover,summary:hover{background:#e6f5fc}
+label{font-size:13px;font-weight:550}
+select{display:block;width:100%;font-size:14px;font-weight:400;margin-top:3px}
+#filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px}
+#bar{display:flex;gap:10px;align-items:center;margin:18px 0;flex-wrap:wrap}
+#search{flex:1;min-width:150px}
+#total{font-weight:600}
+#layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+#list,article{border:1px solid #d3dfe6;background:white;border-radius:8px;overflow:auto;max-height:74vh}
+#list a{padding:12px 15px;color:inherit;display:grid;grid-template-columns:1fr auto;gap:3px 10px;text-decoration:none;border-bottom:1px solid #dfebf0;overflow-wrap:anywhere}
+#list a:hover,#list a[aria-current=true]{background:#e6f3fa;box-shadow:inset 4px 0 #0878a6}
+small{color:#4b6476;grid-column:1/-1}
+article{padding:20px}
+.passed{color:#006752}.failed{color:#b32e26}.incomplete{color:#984000}.unsupported,.untested,.observed{color:#58657b}
+summary{font-weight:600;padding:10px 0}
+details{border-top:1px solid #dbe3eb}
+pre{font:13px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f6f9;padding:12px;max-height:340px;overflow:auto}
+#history{margin:20px 0;border-block:1px solid #aac2d0}
+#history div{margin-bottom:14px}
+#history a{display:inline-block;margin:4px 12px 3px 0}
+#counts{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
+:focus-visible{outline:3px solid #a75d00;outline-offset:-2px}
+@media(max-width:800px){main{padding:22px 4%}#layout{grid-template-columns:100%}#list{max-height:36vh}article{max-height:none;padding:15px}#filters{grid-template-columns:1fr 1fr}header{gap:12px;font-size:13px}#list a{padding:10px}#total{width:100%}}
+</style>
+<header><b>filter-diff</b><a href="report.md">Markdown</a><a href="results.json">JSON</a><a href="inputs.json">Inputs</a><a href="junit.xml">JUnit</a><a href="manifest.json">Manifest</a></header>
+<main>
+<h1>Compatibility evidence</h1>
+<p>Explore local checks and archived comparisons. Each historical decision links four executions. Rates apply to one target, operation, suite and environment.</p>
+<details id="history"><summary>Compare Qdrant releases</summary><p>Ascending observations on fixed inputs. An observed boundary does not establish an introduction date.</p></details>
+<div id="filters"></div>
+<div id="bar"><input type="search" aria-label="Search cases" placeholder="Search case or dataset" id="search"><button id="reset">Clear filters</button><span id="total" aria-live="polite"></span></div>
+<p id="counts"></p>
+<div id="layout"><nav aria-label="Matching units" id="list"></nav><article id="detail" aria-label="Selected evidence"></article></div>
+</main>
+<script id="data" type="application/json">__EVIDENCE__</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id),data=JSON.parse(el("data").textContent),rows=data.units
+const make=(parent,tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;parent.append(n);return n}
+const fields=["framework","integration","backend","version","mode","suite","operation","status"]
+for(const k of fields){
+ const label=make(el("filters"),"label",k[0].toUpperCase()+k.slice(1))
+ const field=make(label,"select","");field.id=k
+ field.add(new Option("All",""))
+ for(const v of [...new Set(rows.flatMap(r=>r[k]))].sort())field.add(new Option(v,v))
+ field.onchange=filter
+}
+function clear(){for(const k of fields)el(k).value="";el("search").value=""}
+function filter(){history.replaceState(null,"",location.pathname);render()}
+el("search").oninput=filter
+el("reset").onclick=()=>{clear();filter()}
+function link(parent,r,text){let a=make(parent,"a",text,r.status);a.href="#"+r.id;return a}
+for(const c of data.comparisons){
+ const div=make(el("history"),"div","")
+ make(div,"b",c.axis+" · "+c.target.split("/")[2]+" · "+c.operation+" · "+c.case)
+ make(div,"br","")
+ if(!c.comparable){make(div,"span","Incomparable environments");continue}
+ for(const [version,status] of Object.entries(c.observations).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true}))){
+  const r=rows.find(r=>r.kind==="release"&&r.target===c.target&&r.operation===c.operation&&r.case===c.case&&r.version.includes(c.axis+" "+version)&&(c.axis!=="qdrant-client"||r.primary==="15.0.1")&&(c.axis!=="qdrant-haystack"||r.version.includes("qdrant-client 1.20.0")))
+  const a=link(div,r,version+" "+status);a.onclick=()=>{clear();el("history").open=false;render(r.id)}
+ }
+ make(div,"p",["first_failure","last_pass","last_failure","first_recovery"].map(k=>k.replaceAll("_"," ")+" "+(c[k]||"unknown")).join(" · ")+(c.gaps.length?" · gaps "+c.gaps.join(", "):"")+(c.non_monotonic?" · non-monotonic":""))
+}
+function show(r){
+ const d=el("detail"),m=data.summaries[r.group]
+ make(d,"b",r.status,r.status);make(d,"h2",r.case)
+ make(d,"p",r.target+" · "+r.suite+" / "+r.operation)
+ const rate=x=>x.d?x.n+"/"+x.d+" ("+x.percent+")":"N/A"
+ make(d,"p","Group rows "+m.total+" · Pass rate "+rate(m.pass_rate)+" · Coverage "+rate(m.coverage))
+ make(d,"p",r.version.join(" · ")||"No measured version")
+ const block=(title,value,open=false)=>{let box=make(d,"details","");box.open=open;make(box,"summary",title);make(box,"pre",typeof value==="string"?value:JSON.stringify(value,null,2))}
+ if(r.unsupported)make(d,"p",r.unsupported)
+ if(r.kind==="history")make(d,"p","Full matrix 52241948161 · SDK sweep 52243248383. Select a side for raw status and SDK trace.")
+ block("Expected",r.expected===null?"Exploratory · no contract":r.expected,true)
+ for(const [k,v] of Object.entries(r.executions)){
+  block(k==="plan"?"Plan and reason":k+" · "+v.status,{...v,environment:r.environments[k]},!r.comparisons["52241948161"]||k==="52241948161/head")
+  if(k!=="plan"){const [id,side]=k.split("/"),run=data.runs[id];block("Run "+k,side?{...run,sides:undefined,source:run.sides[side].source,requested:run.sides[side].requested}:run)}
+ }
+ block("Input and digest",{sha256:r.input,input:data.inputs[r.input]})
+ block("Reproduce",r.replay)
+ block("Comparison and related work",{decisions:r.comparisons,related:r.related,counts:m.counts})
+}
+function render(id=location.hash.slice(1)){
+ let matches=rows.filter(r=>fields.every(k=>!el(k).value||[r[k]].flat().includes(el(k).value))&&(r.case+" "+r.dataset).toLowerCase().includes(el("search").value.toLowerCase()))
+ const list=el("list"),d=el("detail");list.replaceChildren();d.replaceChildren();d.scrollTop=0
+ el("total").textContent=matches.length+" of "+rows.length+" rows"
+ el("counts").replaceChildren()
+ for(const k of ["passed","failed","unsupported","incomplete","untested","observed"])make(el("counts"),"b",matches.filter(r=>r.status===k).length+" "+k,k)
+ if(!matches.length){make(d,"h2","No matching units");make(d,"p","Clear filters to see all checks.");return}
+ let selected=id?matches.find(r=>r.id===id):matches[0],active
+ for(const r of matches){
+  const a=link(list,r,"");make(a,"b",r.case);make(a,"b",r.status,r.status)
+  make(a,"small",r.target+" · "+r.operation+" · "+r.primary+(r.kind==="release"?" / SDK "+r.environments[Object.keys(r.executions)[0]].versions["qdrant-client"]:""))
+  if(r===selected){a.setAttribute("aria-current","true");active=a}
+ }
+ if(!selected){make(d,"h2","Unknown unit");return}
+ show(selected)
+ if(active.offsetTop-list.offsetTop<list.scrollTop||active.offsetTop-list.offsetTop>list.scrollTop+list.clientHeight-active.offsetHeight)list.scrollTop=active.offsetTop-list.offsetTop
+}
+window.onhashchange=()=>render()
+render()
+</script>
+</html>
