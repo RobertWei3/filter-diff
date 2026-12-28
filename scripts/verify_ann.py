@@ -17,10 +17,15 @@ from statistics import mean
 
 PREVIOUS = "qdrant/qdrant:v1.17.0@sha256:f1c7272cdac52b38c1a0e89313922d940ba50afd90d593a1605dbbc214e66ffb"
 QUERY = [1.0, 0.0, 0.0, 0.0]
-FILTER = {"must": [{"key": "active", "match": {"value": True}}]}
 PROFILES = ("original", "shuffled", "payload", "scan", "spread")
 # The first coordinate is the dot product, even after changing the geometry.
 IDS = {str(uuid.uuid5(uuid.NAMESPACE_URL, f"p{i}")): i for i in range(2048)}
+
+
+def condition(field, value=True):
+    if field not in ("active", "metadata.active"):
+        raise ValueError("Unexpected ANN payload path")
+    return {"must": [{"key": field, "match": {"value": value}}]}
 
 
 def sdk_queries(port, collections):
@@ -28,11 +33,16 @@ def sdk_queries(port, collections):
     from langchain_qdrant import QdrantVectorStore
     from qdrant_client import QdrantClient, models
 
-    if not collections or not all(
-        re.fullmatch(r"fd_[a-f0-9]{32}", name) for name in collections
+    if (
+        not isinstance(collections, (list, dict))
+        or not collections
+        or not all(re.fullmatch(r"fd_[a-f0-9]{32}", name) for name in collections)
     ):
         raise ValueError("Invalid collection name")
-    condition = models.Filter(**FILTER)
+    if isinstance(collections, list):
+        if len(collections) != len(set(collections)):
+            raise ValueError("Duplicate collection name")
+        collections = dict.fromkeys(collections, "active")
     params = models.SearchParams(exact=False)
     results = {}
     with closing(
@@ -43,9 +53,14 @@ def sdk_queries(port, collections):
             timeout=10,
         )
     ) as client:
-        for name in collections:
+        for name, field in collections.items():
+            query_filter = models.Filter(**condition(field))
             hits = client.query_points(
-                name, query=QUERY, query_filter=condition, limit=2, search_params=params
+                name,
+                query=QUERY,
+                query_filter=query_filter,
+                limit=2,
+                search_params=params,
             ).points
             store = QdrantVectorStore(
                 client,
@@ -55,7 +70,7 @@ def sdk_queries(port, collections):
                 validate_collection_config=False,
             )
             docs = store.similarity_search_with_score_by_vector(
-                QUERY, filter=condition, k=2, search_params=params
+                QUERY, filter=query_filter, k=2, search_params=params
             )
             results[name] = {
                 "native": [[IDS[p.id], p.score] for p in hits],
@@ -97,7 +112,9 @@ def measure(hits, k, filtered):
         or len(ids) > k
         or ids != sorted(ids, reverse=True)
         or any(
-            not 0 <= i < 2048
+            type(i) is not int
+            or type(score) not in (int, float)
+            or not 0 <= i < 2048
             or (filtered is not None and (i % 2 == 0) != filtered)
             or score != i + 1
             for i, score in hits
@@ -184,7 +201,7 @@ def query(port, row, label, *, filtered=True, exact=False, k=2, ef=None, acorn=F
         params["hnsw_ef"] = ef
     body = {"query": QUERY, "limit": k, "params": params, "with_payload": True}
     if filtered is not None:
-        body["filter"] = {"must": [{"key": "active", "match": {"value": filtered}}]}
+        body["filter"] = condition(row.get("field", "active"), filtered)
     answer = request(port, "POST", f"/collections/{row['name']}/points/query", body)
     hits = [[IDS[p["id"]], p["score"]] for p in answer["points"]]
     result = row["queries"][label] = measure(hits, k, filtered)
@@ -218,7 +235,15 @@ def suite(port, rows, rebuilds, interpreters):
             query(port, row, "unfiltered", filtered=None)
             query(port, row, "exact_unfiltered", filtered=None, exact=True)
         print("Completed rebuild", trial + 1, flush=True)
-    names = [row["name"] for row in rows]
+    verify_clients(port, rows, interpreters)
+
+
+def verify_clients(port, rows, interpreters):
+    from filter_diff.compat.evidence import decode
+
+    names = {row["name"]: row.get("field", "active") for row in rows}
+    if not names or len(names) != len(rows):
+        raise ValueError("Missing or reused collection")
     for python, sdk in zip(interpreters, ["1.20.0", "1.21.0"], strict=True):
         run = subprocess.run(
             [python, "-I", str(Path(__file__).resolve()), "--sdk", str(port)],
@@ -230,7 +255,7 @@ def suite(port, rows, rebuilds, interpreters):
         )
         if run.returncode:
             raise RuntimeError(run.stderr[-1500:])
-        result = json.loads(run.stdout)
+        result = decode(run.stdout)
         if (
             result["sdk"] != sdk
             or result["langchain"] != "1.1.0"
@@ -238,7 +263,10 @@ def suite(port, rows, rebuilds, interpreters):
         ):
             raise ValueError("Wrong client versions or incomplete evidence")
         for row in rows:
-            row[sdk] = result["results"][row["name"]]
+            readings = result["results"][row["name"]]
+            for client in ("native", "langchain"):
+                measure(readings[client], 2, True)
+            row[sdk] = readings
     for row in rows:
         query(port, row, "after")
         reference = row["queries"]["ann"]["hits"]

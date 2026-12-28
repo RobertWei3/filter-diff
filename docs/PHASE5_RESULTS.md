@@ -1,6 +1,6 @@
-# Phase 5 local verification
+# Phase 5 verification
 
-The public [evidence](../src/filter_diff/compat/data/) is the input to the [offline procedure](PHASE5.md). Runs used CPython 3.14.8 on macOS arm64 and isolated Docker Desktop. The historical controller ran on Linux x86_64.
+The public [evidence](../src/filter_diff/compat/data/) is the input to the [offline procedure](PHASE5.md). Local runs used CPython 3.14.8 on macOS arm64 and isolated Docker Desktop. The GitHub Actions controllers ran on Linux x86_64.
 
 ## Fresh full matrix and SDK sweep on the audited code
 
@@ -38,6 +38,64 @@ Raw worker logs and local reports are excluded from distribution. To repeat both
 ```bash
 filter-diff review --base 7bd7054 --head HEAD --scope full --behaviors 64 --out report/phase5-full
 filter-diff review --base HEAD --head HEAD --scope full --behaviors 64 --head-site report/env-1.21.0/lib/python3.14/site-packages --out report/phase5-sdk
+```
+
+## Hosted acceptance and LangChain Docker ANN investigation
+
+**Direct REST queries reproduced zero recall on local Qdrant indexes.** Rebuilding the index and restoring its original configuration reproduced the change from 0.5 to 0 with the same stored points, collection, filter, search parameters and client. No adapter conversion, SDK response or scoring discrepancy was found. The original pressure case, exact control and acceptance criteria remain unchanged.
+
+### Hosted symptom
+
+On commit `9297250`, [Full 52264875763](https://github.com/RobertWei3/filter-diff/actions/runs/52264875763) compared the parent to Phase 5. [Sweep 52266425938](https://github.com/RobertWei3/filter-diff/actions/runs/52266425938) compared qdrant-client 1.20.0 and 1.21.0 at the same revision. Each finished with advisory exit 3 and reproduced 69 pre-existing failures, 1,131 unchanged decisions and 116 exclusions. Across 5,264 comparisons to the archived sides, three tie outcomes and eight stress rankings changed. No contract decision changed.
+
+The four historical LangChain Docker stress responses each included p2046 and another eligible point. Full base and head now returned only p1650 and p960 respectively. Sweep base and head returned only p2010 and p1532. All eight raw point snapshots have the same digest. Exact search on each index returned p2046 and p2044. The SDK trace, adapter output, independent set intersection and framework score agree on each side. The four new measurements include two revisions and two client versions. Historical graph files and build seeds are unavailable, so the precise sequence of four hosted misses cannot be reconstructed.
+
+### Rebuild experiment
+
+The [writer-path diagnostic](../scripts/verify_ann_paths.py) invokes the real behavior probe, records ordered upserts, verifies all 2,048 stored points and checks the exact result before comparing clients. Each fresh server ran eight shuffled blocks of five profiles. Seeds 41 and 43 wrote with SDK 1.20.0, seeds 42 and 44 with 1.21.0. The seed controls profile order only. Each cell below counts independent builds. Repeated reads of one index never increase the sample size.
+
+| Writer and fixture | Upserts | Recall 0 | Recall 0.5 | Recall 1 | Mean Recall@2 | Short responses |
+|---|---|---:|---:|---:|---:|---:|
+| LangChain stress | 32 × 64 | 7 | 23 | 2 | 0.422 | 8/32 |
+| LangChain stress | 1 × 2,048 | 12 | 20 | 0 | 0.313 | 14/32 |
+| Native stress | 1 × 2,048 | 15 | 15 | 2 | 0.297 | 15/32 |
+| Native stress | 32 × 64 | 11 | 19 | 2 | 0.359 | 13/32 |
+| LangChain spread | 32 × 64 | 0 | 0 | 32 | 1.000 | 0/32 |
+
+On the default LangChain path, zero recall occurred on 3/16 builds written with 1.20.0 and 4/16 with 1.21.0. Both batch sizes and both payload shapes reproduced misses. These small, independently rebuilt groups do not estimate a causal difference between writers. A single hit can still have recall 0.5, as happened when only p2044 was returned.
+
+- **Fixed index.** All 640 reads through native and LangChain APIs on the two SDKs matched the ordered REST IDs and scores. The three identical REST requests per index agreed. Wider search with `hnsw_ef=2048` returned identical hits on all 160 indexes.
+- **Search controls.** Filtered exact search and unfiltered ANN each returned their expected top two on 160/160 indexes. Enabling ACORN recovered both filtered hits on 159/160. The other query returned p2046 and p2042. ACORN is not an exactness guarantee.
+- **In-place rebuild.** Four LangChain collections per round were each written once. Six cycles per collection temporarily changed HNSW M to 32 and restored 16. Each transition required at least 2,048 additional optimized points in server telemetry, green status, complete indexing and an unchanged point digest. The counts below use only the restored settings. Zero recall occurred on 7/24 pilot and 10/24 confirmation rebuilds. Every collection produced both 0 and 0.5. All exact controls succeeded and every repeated ANN response matched. The confirmation used 20 additional fresh indexes and 80 additional matched client reads, excluded from the table.
+- **Independent HTTP controls.** A separate [REST experiment](../scripts/verify_ann.py) built 40 indexes across Qdrant 1.20.0 and 1.17.0. With four builds per profile per version, mean stress recall was 0.50 and 0.25 respectively. A boolean payload index, a 64 KiB scan threshold and spread geometry each achieved 8/8 exact rankings across the two versions. Spread remains approximate. One of six earlier exploratory LangChain spread builds returned a single hit.
+
+The stress vectors rank every other point by the same coordinate. The filter excludes the highest-scoring point and every other ID. This makes the results sensitive to which neighbors are reachable during filtered graph search. The in-place experiment isolates build variability. It cannot distinguish graph initialization from parallel build scheduling or prove a specific Qdrant implementation defect. See the [geometry analysis](PHASE4_ANN.md). Use exact search when a caller requires guaranteed top two. The diagnostic keeps the original ANN results, including short responses, without retries or exact backfill.
+
+### Reproduction and evidence
+
+The earlier HTTP diagnostic exercised flat payloads. Its replay now supports the actual LangChain field `metadata.active` as well as native `active`. The original matrix already used the correct field. A six-build repeat through the uninstrumented LangChain path again produced a zero-recall response.
+
+The [per-build evidence](repro/phase5-ann.json) records numeric ID suffixes in build order within each profile. Recall@2 is the number of returned IDs in {2046, 2044} divided by two. Shortfall is two minus the returned count. The file includes both revision SHAs for each hosted run, archive digests, per-run control counts, HTTP rankings, restored rankings and the ACORN exception. The [offline tests](../tests/test_ann.py) recompute the published recall and shortfall statistics from those rankings. Verifying individual client reads requires the private captures. The original worker files and temporary collection names are excluded.
+
+Before commit, all four downloaded ZIPs matched their recorded digests and extracted files. The HTTP summaries were recomputed from individual requests and responses across all 40 control indexes. Each rebuild digest was checked against the original scored point set. Negative controls rejected a changed ZIP member copy, a changed initial point, altered exact and ACORN parameters and an incorrect HTTP summary. The source suite passed 348 tests. A separate check of the hardened scripts used 30 fresh indexes and 12 in-place restoration cycles. Those runs are excluded from the original sample.
+
+Use the two environments from the [Phase 4 setup](PHASE4_ANN.md#reproduction) and a local Docker engine. Use new output directories for each run. The confirmation command includes the in-place control. Expect distributional variation on rebuild.
+
+```bash
+export PYTHONPATH="$PWD/src"
+base=report/ann/base/bin/python
+alt=report/ann/alternate/bin/python
+for seed in 41 42 43 44; do
+  writer="$base"
+  other="$alt"
+  if (( seed % 2 == 0 )); then
+    writer="$alt"
+    other="$base"
+  fi
+  "$writer" scripts/verify_ann_paths.py --seed "$seed" --rebuilds 8 --alternate-python "$other" --out "report/ann/path-$seed"
+done
+"$base" scripts/verify_ann_paths.py --seed 45 --rebuilds 4 --reindex-cycles 6 --alternate-python "$alt" --out report/ann/confirmation
+"$base" scripts/verify_ann.py --rebuilds 4 --alternate-python "$alt" --out report/ann/http-controls
 ```
 
 ## Exit evidence
@@ -147,4 +205,4 @@ The audit reproduced false passes using contradictory synthetic receipts. It als
 
 All nine environments were recaptured with the revised executor. The 116 nonhistorical plan entries retained their inputs and verdicts. Double import reproduced the nine distributed samples exactly. Omitting a failure, changing the installed version or server, altering raw observations, replacing a controller receipt or changing the plan each returned 2. The first three tests also recomputed the temporary receipt digest to exercise the independent checks. No source archive was modified.
 
-Both the source tree and the installed wheel passed the same 336 unit tests. The source run also passed 14 live tests. All six simulated reviews and their replays completed with the expected outcomes, with a median of 5.162 s and a maximum of 6.047 s. The external generated control passed and the injected failure reproduced with the same reduced evidence across independently owned collections. Six behavior controls and replays verified 490 independent snapshots. All 110 statistical groups were checked against their own denominators. The base-only wheel built identical reports outside the checkout, repeated the historical audit and passed offline Chrome navigation and download checks. Detailed local logs are indexed in the private Phase 5 acceptance directory.
+Before the ANN investigation, both the source tree and the installed wheel passed the same 336 unit tests. The source run also passed 14 live tests. All six simulated reviews and their replays completed with the expected outcomes, with a median of 5.162 s and a maximum of 6.047 s. The external generated control passed and the injected failure reproduced with the same reduced evidence across independently owned collections. Six behavior controls and replays verified 490 independent snapshots. All 110 statistical groups were checked against their own denominators. The base-only wheel built identical reports outside the checkout, repeated the historical audit and passed offline Chrome navigation and download checks. Detailed local logs are indexed in the private Phase 5 acceptance directory.
