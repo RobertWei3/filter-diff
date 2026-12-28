@@ -126,7 +126,7 @@ Start with count versus matched IDs. Add updates and deletions only on resources
 
 **Exit tests** — Demonstrate a failing example for each suite and a passing control. Reproduce a generated failure from its seed and promote the reduced case into the catalog. Show that the strengthened tests detect an implementation that ignores filters. Exclude invalid and equivalent mutants from the score with recorded reasons. Verify teardown after a forced assertion failure. Keep generated runs bounded for PRs and run larger searches on a schedule.
 
-**Local evidence** — The six Qdrant paths completed 494 positive checks, with 28 explicitly unavailable operations. Each suite has a negative control and replay. Seed 1 reduced to [one document and one comparison](cases/generated.yaml). All four viable mutants were killed on each path. A deliberately weak selection killed only two. The [verifier](scripts/verify_behaviors.py) checks the controls, artifacts, classifications and replays. The original 44-case suite remains unchanged.
+**Local evidence** — The six Qdrant paths completed [496 positive checks](docs/PHASE4_RESULTS.md#evidence-hardening), including two spread-vector controls, with 28 explicitly unavailable operations. Each suite has a negative control and replay. Seed 1 reduced to [one document and one comparison](cases/generated.yaml). All four viable mutants were killed on each path. A deliberately weak selection killed only two. The [verifier](scripts/verify_behaviors.py) checks the controls, artifacts, classifications and replays. The original 44-case suite remains unchanged.
 
 ## Phase 5 — Expand the ecosystem and publish compatibility evidence
 

@@ -877,3 +877,368 @@ def test_ann_experiment_uses_independent_truth_and_preserves_short_results():
     ):
         with pytest.raises(ValueError):
             measure(bad, 2, True)
+
+
+def failed_at(stage, **fields):
+    return dict(
+        fields, stage=stage, error_type="RuntimeError", error_message="controlled"
+    )
+
+
+def test_same_scan_exception_cannot_hide_real_write_loss(monkeypatch):
+    pytest.importorskip("qdrant_client")
+    from filter_diff.adapters.qdrant import Native
+    from filter_diff.review import report
+
+    spec = probe("consistency", "scan-partial")
+    key = (NATIVE, spec.suite, "behaviors", spec.case)
+    write = Native.write
+
+    def fail(self, condition):
+        raise RuntimeError(f"failed scan on {self.collection}")
+
+    def observe():
+        raw = operations.observe(NATIVE, None, spec.request)
+        assert raw["stage"] == "scan"
+        return {key: evaluate.score(NATIVE, spec, raw)}
+
+    monkeypatch.setattr(Native, "scan", fail)
+    base = observe()
+    assert base[key]["violations"] == ["exception"]
+    assert decisions.classify(base[key], observe()[key]) == "pre_existing"
+    monkeypatch.setattr(Native, "write", lambda self, docs: write(self, docs[:-1]))
+    head = observe()
+    data = {
+        "results": list(decisions.compare(base, head, {}, "2026-12-28")),
+        "errors": [],
+        "review": [],
+    }
+    report.summarize(data)
+    assert data["exit_code"] == 1 and data["counts"] == {"changed_failure": 1}
+    assert "before_storage" in head[key]["violations"]
+    assert head[key]["before"][0]["path"] == ["e"]
+
+
+@pytest.mark.parametrize("field", ["before", "indexed", "condition", "parameters"])
+def test_late_vector_error_requires_prior_evidence(field):
+    spec = next(
+        p
+        for p in plan.probes("native/qdrant/docker", ["retrieval"], 1, 1)
+        if p.case == "approximate"
+    )
+    raw = failed_at("vector", **record(spec), indexed=2048, parameters=[])
+    del raw[field]
+    with pytest.raises(ValueError):
+        evaluate.score("native/qdrant/docker", spec, raw)
+
+
+def test_incomplete_read_after_action_retains_result_and_postimage():
+    spec = probe("consistency", "count-partial")
+    raw = failed_at("after", **record(spec), result=5)
+    result = evaluate.score(NATIVE, spec, raw)
+    assert result["status"] == "error" and "count_or_ack" in result["violations"]
+    assert decisions.classify(result, result) == "incomplete"
+    del raw["result"]
+    with pytest.raises(ValueError):
+        evaluate.score(NATIVE, spec, raw)
+    spec = probe("storage", "duplicate")
+    raw = record(spec)
+    raw.update(public_before=[], result="overwrite", after=[])
+    result = evaluate.score(
+        "langchain/qdrant/local", spec, failed_at("public_after", **raw)
+    )
+    assert result["status"] == "error"
+    assert {"after_storage", "public_before_storage"} <= set(result["violations"])
+    del raw["public_before"]
+    with pytest.raises(ValueError):
+        evaluate.score("langchain/qdrant/local", spec, failed_at("public_after", **raw))
+
+
+def test_error_stage_cannot_claim_later_evidence_or_skip_a_snapshot():
+    spec = probe("consistency", "scan-partial")
+    raw = record(spec)
+    for stage in ("setup", "write", "read"):
+        result = evaluate.score(
+            NATIVE, spec, failed_at(stage, collection=raw["collection"])
+        )
+        assert result["status"] == "error"
+        with pytest.raises(ValueError):
+            evaluate.score(NATIVE, spec, failed_at(stage, **raw))
+    del raw["condition"]
+    raw["before"].pop()
+    result = evaluate.score(NATIVE, spec, failed_at("translation", **raw))
+    assert "before_storage" in result["violations"]
+    with pytest.raises(ValueError):
+        evaluate.score(
+            NATIVE, spec, failed_at("translation", collection=raw["collection"])
+        )
+
+
+def test_failed_exact_control_keeps_completed_ann_checks():
+    template = probe("retrieval", "runtime")
+    spec = plan.Probe(
+        "retrieval",
+        "approximate",
+        dict(template.request, policy="approximate"),
+        template.matches,
+    )
+    raw = failed_at("exact_control", **record(spec, "e"), indexed=5)
+    raw["exact_control"] = {"parameters": []}
+    result = evaluate.score(NATIVE, spec, raw)
+    assert result["status"] == "error" and result["shortfall"] == 1
+    assert result["extra_ids"] == ["e"] and result["ids"] == ["e"]
+    for change in (
+        {"indexed": 4},
+        {"indexed": 5.0},
+        {"sdk_completed": False},
+        {"exact_control": {}},
+    ):
+        with pytest.raises(ValueError):
+            evaluate.score(NATIVE, spec, dict(raw, **change))
+    with pytest.raises(ValueError):
+        evaluate.score(NATIVE, spec, dict(raw, stage="vector"))
+
+
+def test_malformed_error_keeps_partial_observation_and_fails_closed(
+    monkeypatch, tmp_path
+):
+    pytest.importorskip("qdrant_client")
+    observe = operations.observe
+
+    def corrupt(target, server, request):
+        raw = observe(target, server, request)
+        if request["action"] == "duplicate":
+            return failed_at(
+                "duplicate", collection=raw["collection"], before=raw["before"]
+            )
+        return raw
+
+    monkeypatch.setattr(operations, "observe", corrupt)
+    args = [
+        "behaviors",
+        "--framework",
+        "native",
+        "--suite",
+        "storage",
+        "--out",
+        str(tmp_path),
+    ]
+    assert main(args) == 2
+    data = json.loads((tmp_path / "results.json").read_text())
+    assert data["counts"] == {"pass": 1} and len(data["errors"]) == 1
+    assert len(data["partial"][NATIVE]["storage/duplicate"]["before"]) == 2
+    assert ET.parse(tmp_path / "junit.xml").getroot().get("errors") == "1"
+
+
+def test_partial_scan_checks_translation_parameters_and_error_precedence():
+    spec = probe("consistency", "scan-partial")
+    raw = record(spec, "ad")
+    error = failed_at(
+        "scan",
+        **{
+            k: raw[k]
+            for k in (
+                "collection",
+                "parameters",
+                "condition",
+                "before",
+                "sdk_filters",
+                "sdk_completed",
+                "sdk_ids",
+            )
+        },
+    )
+    assert evaluate.score(NATIVE, spec, error)["violations"] == ["exception"]
+    broken = evaluate.score(NATIVE, spec, dict(error, condition=None))
+    assert "filter_translation" in broken["violations"]
+    with pytest.raises(ValueError):
+        evaluate.score(NATIVE, spec, dict(error, parameters=[{}]))
+    assert (
+        evaluate.score(NATIVE, spec, dict(error, error_type="TimeoutError"))["status"]
+        == "error"
+    )
+    original, changed, *_ = plan.probes(NATIVE, ["metamorphic"], 1, 1)
+    evaluation = evaluate.Evaluation(NATIVE)
+    evaluation.add(original, record(original, "ad"))
+    raw = record(changed, "a")
+    del raw["after"]
+    result = evaluation.add(changed, failed_at("after", **raw))
+    assert result["status"] == "error" and "relation" in result["violations"]
+
+
+def test_driver_separates_failed_exact_control_from_ann(monkeypatch):
+    pytest.importorskip("qdrant_client")
+    from filter_diff.adapters.qdrant import Native
+
+    # Only exercise driver sequencing here. Live Docker controls verify the real index.
+    template = probe("retrieval", "runtime")
+    spec = plan.Probe(
+        "retrieval",
+        "approximate",
+        dict(template.request, policy="approximate"),
+        template.matches,
+    )
+    monkeypatch.setattr(operations, "index", lambda adapter: len(adapter.vectors))
+
+    def fail_exact(self, condition):
+        raise RuntimeError("unavailable exact control")
+
+    monkeypatch.setattr(Native, "vector", fail_exact)
+    raw = operations.observe(NATIVE, None, spec.request)
+    assert raw["stage"] == "exact_control"
+    result = evaluate.score(NATIVE, spec, raw)
+    assert result["status"] == "error"
+    assert result["ids"] == raw["sdk_ids"] == ["d", "c"]
+    assert result["recall_at_k"] == 1
+
+
+@pytest.mark.parametrize("failed", ["index", "read", "public_before", "public_after"])
+def test_only_completed_read_stages_are_required(failed):
+    if failed in ("index", "read"):
+        target = "native/qdrant/docker"
+        spec = next(
+            p
+            for p in plan.probes(target, ["retrieval"], 1, 1)
+            if p.case == "approximate"
+        )
+        fields = {"indexed": 2048} if failed == "read" else {}
+    else:
+        target = "langchain/qdrant/local"
+        spec = probe("storage", "duplicate")
+        fields = {"before": []}
+        if failed == "public_after":
+            fields.update(
+                public_before=[], condition=None, result="overwrite", after=[]
+            )
+    raw = failed_at(failed, collection="fd_" + "0" * 32, **fields)
+    assert evaluate.score(target, spec, raw)["status"] == "error"
+    for key in fields:
+        with pytest.raises(ValueError):
+            evaluate.score(target, spec, {k: v for k, v in raw.items() if k != key})
+
+
+def test_completed_scroll_survives_framework_exception(monkeypatch):
+    pytest.importorskip("qdrant_client")
+    from filter_diff.adapters.qdrant import Native
+
+    spec = probe("consistency", "scan-partial")
+
+    def observe(ignore):
+        def broken(self, condition):
+            self.client.scroll(
+                self.collection, scroll_filter=None if ignore else condition
+            )
+            raise RuntimeError("conversion failed")
+
+        monkeypatch.setattr(Native, "scan", broken)
+        return operations.observe(NATIVE, None, spec.request)
+
+    base, head = observe(False), observe(True)
+    old, new = (evaluate.score(NATIVE, spec, raw) for raw in (base, head))
+    assert decisions.classify(old, new) in decisions.BLOCK
+    assert sorted(base["sdk_ids"]) == ["a", "d"]
+    assert head["sdk_completed"] is True and head["sdk_filters"] == [None]
+    assert "filter_translation" in new["violations"]
+    assert new["partial_query"]["extra_ids"] == ["b", "c", "e"]
+    for field in ("sdk_filters", "sdk_completed", "sdk_ids"):
+        with pytest.raises(ValueError):
+            evaluate.score(NATIVE, spec, {k: v for k, v in head.items() if k != field})
+
+
+def test_unacknowledged_delete_cannot_pass_as_existing_exception(monkeypatch):
+    pytest.importorskip("qdrant_client")
+    spec = probe("consistency", "delete-partial")
+
+    def attempt(destroy):
+        def broken(adapter, action, condition, patch):
+            if destroy:
+                adapter.client.delete(
+                    adapter.collection,
+                    points_selector=list(adapter.ids.values()),
+                    wait=True,
+                )
+                assert not operations.snapshot(adapter)
+            raise RuntimeError("lost acknowledgement")
+
+        monkeypatch.setattr(operations, "filtered", broken)
+        raw = operations.observe(NATIVE, None, spec.request)
+        assert (
+            raw["stage"] == "delete" and raw["error_message"] == "lost acknowledgement"
+        )
+        return evaluate.score(NATIVE, spec, raw)
+
+    assert decisions.classify(attempt(False), attempt(True)) == "incomplete"
+
+
+def test_invalid_mutation_observation_retained(monkeypatch, tmp_path):
+    pytest.importorskip("qdrant_client")
+    observe = operations.observe
+
+    def corrupt(*args):
+        raw = observe(*args)
+        if args[-1].get("mutant") == "ignore-filter":
+            del raw["before"]
+        return raw
+
+    monkeypatch.setattr(operations, "observe", corrupt)
+    assert (
+        main(
+            [
+                "behaviors",
+                "--framework",
+                "native",
+                "--suite",
+                "mutation",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+        == 2
+    )
+    row = json.loads((tmp_path / "results.json").read_text())["results"][0]
+    assert row["score"] is None
+    mutant = next(m for m in row["mutants"] if m["mutant"] == "ignore-filter")
+    assert mutant["category"] == "incomplete"
+    assert len(mutant["tests"]["positive"]["partial"]["sdk_ids"]) == 5
+
+
+def test_failed_second_page_retains_first_page_and_checks_every_selector(monkeypatch):
+    pytest.importorskip("qdrant_client")
+    from qdrant_client import QdrantClient
+
+    from filter_diff.adapters.qdrant import Native
+
+    spec = probe("consistency", "scan-partial")
+    original = QdrantClient.scroll
+
+    def fail_next(self, *args, **kwargs):
+        if kwargs.get("offset") == "next":
+            raise RuntimeError("second page")
+        return original(self, *args, **kwargs)
+
+    def scan(self, condition):
+        self.client.scroll(self.collection, scroll_filter=condition, limit=1)
+        self.client.scroll(self.collection, scroll_filter=None, offset="next")
+
+    monkeypatch.setattr(QdrantClient, "scroll", fail_next)
+    monkeypatch.setattr(Native, "scan", scan)
+    raw = operations.observe(NATIVE, None, spec.request)
+    assert raw["sdk_filters"] == [raw["condition"], None]
+    assert len(raw["sdk_ids"]) == 1 and not raw["sdk_completed"]
+    outcome = evaluate.score(NATIVE, spec, raw)
+    assert outcome["partial_query"]["sdk_ids"] == raw["sdk_ids"]
+    assert set(outcome["violations"]) == {"filter_translation", "exception"}
+    with pytest.raises(ValueError):
+        evaluate.score(NATIVE, spec, dict(raw, sdk_filters=raw["sdk_filters"][:1]))
+
+
+def test_interrupted_vector_validates_returned_ids_and_rank():
+    spec = probe("retrieval", "runtime")
+    raw = record(spec, "dc")
+    del raw["ids"], raw["scores"]
+    error = failed_at("vector", **raw)
+    base = evaluate.score(NATIVE, spec, error)
+    assert base["violations"] == ["exception"]
+    broken = evaluate.score(NATIVE, spec, dict(error, sdk_ids=["c", "d"]))
+    assert "ranking_or_count" in broken["partial_query"]["invalid_vector"]["violations"]
+    assert decisions.classify(base, broken) in decisions.BLOCK

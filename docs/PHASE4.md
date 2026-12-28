@@ -31,6 +31,14 @@ The [filtered ANN experiment](PHASE4_ANN.md) compares two vector geometries, sea
 
 The controller checks raw observations and never filters backend hits to repair results. The original 44-case catalog retains its ID contracts. Review compares storage changes independently, including changes on documents outside a filter. Unchanged intact fixtures remain in the raw evidence. Missing required evidence takes precedence over contract failures.
 
+### Evidence on exceptions
+
+The controller reconstructs the sequence of stages from the probe and target. An exception must carry the fields of every completed stage. Later stages cannot supply evidence retroactively. The driver distinguishes indexing, the initial snapshot, framework reads, translation, the operation, the same-index exact control and the final snapshot. A query that fails before the first SDK call has an empty request trace. After an SDK call the driver saves the actual filters, IDs returned so far and the completion flag for the last call, even when framework conversion or a later page fails. The evaluator checks each filter and detects duplicate or out-of-filter IDs without claiming an interrupted scan is exhaustive.
+
+The controller scores completed snapshots and operation results even if a later stage fails. Identical scan exceptions with different initial storage violations produce a changed failure. A missing required field, malformed trace, failed read, unavailable service or exception in the exact control leaves the run incomplete. A completed exact control with incorrect hits is a contract failure. A completed ANN response retains its metrics if the exact control then raises. Exceptions during update, delete or duplicate writes leave the run incomplete because the postimage is unverified. The standalone JSON keeps serializable observations rejected by the evaluator under `partial` in the report, reduction row or individual mutation experiment. The isolated comparison keeps its partial revision file.
+
+See the [local acceptance results and upstream probes](PHASE4_RESULTS.md#evidence-hardening) for the fault injection, Chroma path collision and Weaviate schema controls.
+
 ## Reproduce failures
 
 Add the flags in each row to `filter-diff behaviors --framework native --count 1`. Every command should exit 1. Omit the fault for its corresponding passing control.

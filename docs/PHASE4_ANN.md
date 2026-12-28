@@ -64,3 +64,21 @@ The updated wheel ran against commit `5135d59` on both sides of the full local S
 - The behavior verifier recorded 496 passes and 28 inapplicable checks. All six negative controls and their replays were detected.
 - Recomputing the 1,316 decisions from the raw worker observations confirmed 1,131 unchanged, 69 pre-existing and 116 inapplicable. The 1,314 prior decisions and all existing failure fingerprints agreed with the [hosted SDK control](https://github.com/RobertWei3/filter-diff/actions/runs/52208659308). The two additional decisions cover the spread fixture on Native and LangChain Docker. Exit 3 reflects the explicit alternate environment.
 - In this sweep both clients and both adapters returned two hits at Recall@2 of 0.5 on the original fixture and 1.0 on the spread fixture. All eight same-index exact queries returned p2046 and p2044 with scores 2047 and 2045. The evaluator preserved the original approximate observations. JSON, Markdown and JUnit agreed.
+
+## Hardening rerun
+
+Two further ten-rebuild rounds used the same five profiles and two servers, adding 200 independent indexes. The exact controls recovered both expected hits on every index. Repeated HTTP requests, Native and LangChain agreed on the same index with both SDKs.
+
+| Profile | 1.20.0 mean Recall@2 | Short | 1.17.0 mean Recall@2 | Short |
+|---|---:|---:|---:|---:|
+| Original | 0.325 | 8/20 | 0.475 | 4/20 |
+| Shuffled | 0.400 | 6/20 | 0.500 | 5/20 |
+| Payload index | 1.000 | 0/20 | 1.000 | 0/20 |
+| Scan threshold | 1.000 | 0/20 | 1.000 | 0/20 |
+| Spread | 0.975 | 0/20 | 1.000 | 0/20 |
+
+One spread index on 1.20.0 returned p2044 and p2042. Both hits satisfied the filter, but the response missed p2046. Exact search and ACORN returned p2046 and p2044 on that index. This illustrates why a full result count and complete recall need separate measurements. The spread fixture has no guaranteed recall threshold.
+
+In a separate stable matrix run the Native Docker spread probe returned only p1904 on one graph. The exact request on that collection returned p2046 and p2044. The other revision, using identical code and client versions on an independently built graph, returned both expected hits. A targeted follow-up on 40 more spread indexes on 1.20.0 recovered both hits in every build. The short response remains in the original matrix evidence. Its frequency cannot be reliably estimated from this sample.
+
+After the independent review fixes, another 200-index run again produced identical responses across both SDKs and HTTP on each index. Original-profile mean Recall@2 was 0.200 on 1.20.0 with 12 short responses in 20 trials and 0.450 on 1.17.0 with six in 20. The payload, scan and spread profiles each recovered both hits in all 20 trials per server. The separately built indexes explain why these run-specific measurements should remain separate from comparisons of client behavior on a fixed index.

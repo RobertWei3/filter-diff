@@ -161,16 +161,20 @@ def filtered(adapter, action, condition, patch):
 def query(adapter, spec, condition, row):
     action = spec["action"]
     trace = {}
-    with parameters(adapter, action, row), adapter.observe(action, trace):
-        if action == "vector":
-            hits = vector(adapter, spec, condition)
-            row["ids"] = [doc for doc, _ in hits]
-            row["scores"] = [score for _, score in hits]
-        else:
-            row["ids"] = list(adapter.scan(condition))
-    row["sdk_filters"] = trace["sdk_filters"]
-    row["sdk_ids"] = trace["sdk_ids"]
-    row["sdk_completed"] = trace.get("sdk_completed", False)
+    try:
+        with parameters(adapter, action, row), adapter.observe(action, trace):
+            if action == "vector":
+                hits = vector(adapter, spec, condition)
+                row["ids"] = [doc for doc, _ in hits]
+                row["scores"] = [score for _, score in hits]
+            else:
+                row["ids"] = list(adapter.scan(condition))
+    finally:
+        # A later page or framework conversion can fail after the SDK returned hits.
+        if row.get("parameters") or trace.get("sdk_filters"):
+            row["sdk_filters"] = trace.get("sdk_filters")
+            row["sdk_ids"] = trace.get("sdk_ids")
+            row["sdk_completed"] = trace.get("sdk_completed", False)
 
 
 def observe(target, server, spec):
@@ -189,12 +193,14 @@ def observe(target, server, spec):
             install(adapter, spec["mutant"])
         stage = "write"
         adapter.write([DocSpec(k, v) for k, v in spec["docs"].items()])
-        stage = "read"
         if spec.get("policy") == "approximate":
+            stage = "index"
             row["indexed"] = index(adapter)
+        stage = "read"
         row["before"] = snapshot(adapter)
         public = action in ("read", "duplicate") and adapter.framework != "native"
         if public:
+            stage = "public_before"
             row["public_before"] = framework_read(adapter, list(spec["docs"]))
         stage = "translation"
         condition = adapter.translate(spec["filter"]) if spec["filter"] else None
@@ -204,6 +210,7 @@ def observe(target, server, spec):
             query(adapter, spec, condition, row)
             if spec.get("policy") == "approximate":
                 # Same index, same filter. Never use the exact hits to fill an ANN response.
+                stage = "exact_control"
                 control = row["exact_control"] = {}
                 query(adapter, dict(spec, policy="runtime"), condition, control)
         elif action == "duplicate":
@@ -217,9 +224,10 @@ def observe(target, server, spec):
         elif action != "read":
             row["result"] = filtered(adapter, action, condition, spec["patch"])
         if action in ("duplicate", "update", "delete", "count", "scan"):
-            stage = "read"
+            stage = "after"
             row["after"] = snapshot(adapter)
             if public:
+                stage = "public_after"
                 row["public_after"] = framework_read(adapter, list(spec["docs"]))
     except Exception as exc:  # noqa: BLE001 - transport backend errors as observations
         row.update(

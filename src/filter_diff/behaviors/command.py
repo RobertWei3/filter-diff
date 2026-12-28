@@ -80,7 +80,9 @@ def minimize(out, row, run):
     def test(docs, expr):
         probe = plan.generated(seed, docs, expr, request["action"])
         observation = run(probe)
+        row["partial"] = observation
         result = score(row["target"], probe, observation)
+        del row["partial"]
         return result, observation
 
     def same(result):
@@ -123,10 +125,13 @@ def run_target(target, server, args, out, data):
         return raw
 
     for spec in plans:
+        raw = None
         try:
             raw = None if spec.reason else run(spec)
             result = evaluation.add(spec, raw)
         except Exception as exc:  # noqa: BLE001 - preserve unrelated operation evidence
+            if raw is not None:
+                data.setdefault("partial", {}).setdefault(target, {})[spec.key] = raw
             data["errors"].append(f"{target} {spec.key}: {type(exc).__name__}: {exc}")
             continue
         row = dict(
@@ -151,12 +156,15 @@ def run_target(target, server, args, out, data):
     if "mutation" in suites:
 
         def check(spec, request):
+            evidence = {}
             try:
                 raw = operations.observe(target, server, request)
                 json.dumps(raw, allow_nan=False, ensure_ascii=False).encode()
+                evidence["partial"] = raw
                 return dict(score(target, spec, raw), input=request, observation=raw)
             except Exception as exc:  # noqa: BLE001 - a failed experiment cannot discard sibling evidence
                 return {
+                    **evidence,
                     "status": "error",
                     "input": request,
                     "violations": ["exception"],

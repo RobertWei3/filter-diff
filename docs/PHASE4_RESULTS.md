@@ -1,5 +1,9 @@
 # Local Phase 4 verification
 
+See [evidence hardening](#evidence-hardening) for the latest acceptance run and the [upstream reproductions](#upstream-reproductions) for separate integration probes.
+
+## Original environment
+
 The controller used CPython 3.14.8 on macOS arm64, the [locked packages](../ci/review.txt) and Qdrant server 1.20.0. The installed wheel ran outside the checkout with 141 distributions checked. These are local results on the uncommitted implementation based on 68dd020. No hosted workflow was dispatched.
 
 See the [subsequent filtered retrieval investigation](PHASE4_ANN.md) for the 200-index control experiment, changes to approximate retrieval checks and follow-up verification. The counts below describe the original run.
@@ -77,3 +81,59 @@ The second independent reviews identified five further issues. The controller no
 The final wheel passed 255 unit tests and 14 live tests. The six synthetic PR scenarios and six replays took a median 4.919 seconds and a maximum 6.860 seconds. The behavior verifier again recorded 494 passes, 28 unavailable cells and six reproducible negative controls. Ruff and actionlint passed. The Python harness SHA-256 was `19a9c3dea930b42972ab40f77cc79cf12ae90dc8b35507cab0eea6fb1e6f4e53`.
 
 The final full comparison took 307.899 seconds and returned 0. Both subject revisions were the immutable 68dd020 baseline. The controller and the behavior driver came from the new wheel. Rescoring both raw sides reproduced the 1,314 decisions and the Markdown and JUnit outputs. The 516 behavior decisions comprised 488 unchanged and 28 inapplicable. The 792 query decisions and six existing storage failures matched the breakdown above. No test-owned containers or labeled volumes remained. The synthetic PR experiments separately exercised the modified source and adversarial changes.
+
+## Evidence hardening
+
+The new local controller and driver were built from the working tree at `5bf8d7b` with uncommitted changes. The isolated review workers used the immutable subject `5bf8d7b`. The wheel matched the source files and all 140 locked dependencies. The wheel and its dependencies passed the environment check.
+
+- The unit suite passed 280 tests. Another 14 live tests passed, including assertion cleanup, concurrent interruption, isolated worker timeouts, a deliberately defective subject and generated failure replay.
+- The verifier recorded 496 passes across six Qdrant paths. Storage contributed 12, consistency 32, retrieval 32, generation 390, metamorphic testing 24 and mutation testing 6. The 28 capability exclusions comprise 16 consistency and 12 retrieval cells. All six negative controls and their replays exited 1. The strong mutation suite killed 24 of 24 viable mutants, excluding six equivalent and six invalid instances.
+- The four-seed local check recorded 66 passes and 15 capability exclusions. The 256-seed local search recorded 771 passes including the three promoted cases.
+- The Phase 1 CLI and pytest paths agreed across seven stores, with 109 passes, 46 failures and six incomplete mixed-shape checks. These totals match the [original matrix](PHASE1_RESULTS.md). The exploratory boolean/integer equality cases changed relative to the original embedded reference. InMemory returned `a` on Haystack 3.5.0 and no IDs on 3.6.0. In both captures FAISS returned `a`, while Chroma and Qdrant returned no IDs. The historical FAISS and Qdrant regressions each failed on the parent and passed on the fixed revision.
+- Both Phase 2 comparisons reproduced 212 passes, 18 failures, 210 observations and 88 inapplicable cells each. All six Phase 3 synthetic scenarios and their replays had the expected decisions, exit codes and evidence.
+
+Before independent review, the local full matrix exited 0 in 312.727 seconds. A second matrix changed only qdrant-client from 1.20.0 to 1.21.0 and exited 3 in 295.379 seconds for the explicit alternate environment. Each ran 12 targets and 64 seeds per Qdrant path. Both reproduced 795 unchanged passes, 336 unchanged exploratory observations, the same 69 existing failure records and 116 inapplicable cells. Recomputed decisions and regenerated Markdown and JUnit agreed with both runs. All 16 same-index exact controls returned the two expected hits. See the [ANN rerun](PHASE4_ANN.md#hardening-rerun) for the short spread response. No labeled test containers or volumes remained.
+
+### Same exception with a missing point
+
+The Qdrant Local regression injects the same scan error after a five-point write and after a write that drops the last point. The earlier evaluator returned only the exception. The new evaluator retains the missing point in `before_storage`. Repeating the five-point run still gives `pre_existing`. Dropping the point gives `changed_failure` and blocks the comparison.
+
+The [full](https://github.com/RobertWei3/filter-diff/actions/runs/52229754931) and [SDK](https://github.com/RobertWei3/filter-diff/actions/runs/52231025663) hosted archives predate this patch. Offline re-evaluation reproduced all 1,316 decisions per run, all 69 failure records and byte-identical Markdown and JUnit. Replacing just the two scan observations in memory and clearing advisory reasons for the experiment reproduced exit 0 for identical failures and exit 1 for the dropped point. An ANN vector error with no index, snapshot, condition or request trace was rejected.
+
+The installed review CLI was also exercised with the captured local worker replies and a single injected scan error per side. Equal errors exited 0. Dropping a point exited 1, created a YAML fixture and reported one JUnit failure. Removing the translated condition exited 2, retained the partial head file and reported one JUnit error. On real Docker indexes a separate fault in the exact request preserved the preceding ANN IDs and recall, while the failed control kept the outcome incomplete.
+
+### Independent review follow-up
+
+Both reviewers reproduced a filter change hidden by a framework exception after the SDK returned results. The driver now saves traces on exceptional exit. With Qdrant Local, changing a filtered scroll to an unfiltered scroll and raising the same exception retained all five IDs and blocked the change. A failed second page retained the first page and the second selector. An interrupted vector conversion with misranked SDK results was also detected.
+
+The engineering review also reproduced an exception immediately after deleting every point. Unacknowledged writes now withhold approval because their effects cannot be verified. A rejected serializable mutation observation remains available even when the mutation score is invalid. These three regressions were reproduced before the follow-up fix.
+
+Both reviewers independently verified the fixes using the final installed wheel. Each reran eight targeted tests. The final stable and SDK matrices took 326.859 and 326.809 seconds and exited 0 and 3 respectively. Both reproduced the full 1,316-decision breakdown and all 69 historical failures above. Rebuilding Markdown and JUnit from JSON reproduced both files byte for byte. The final run recovered the correct hits in 16 of 16 same-index exact controls and eight of eight spread searches. Four of eight original stress searches returned only one hit.
+
+Five isolated comparisons using the final captured worker frames confirmed exit 0 for the same valid exception, exit 1 for a lost point or removed SDK filter, and exit 2 for a missing condition or an unacknowledged delete. The harness SHA-256 was `266d6a770afee91cfba8184eabadc55a0c57f9ef73b4df9a7bae00d7984ff1df`. Ruff, actionlint and dependency checks passed. No project-labeled test containers or volumes remained.
+
+## Upstream reproductions
+
+These diagnostic runs use the locked packages and preserve the original 44-case baseline. Both commands return 1 on the measured versions because they check the original expected ID sets. The Weaviate probe requires local Docker and emits one JSON record per completed configuration. Exit 2 indicates incomplete execution.
+
+```bash
+filter-diff run --targets haystack/chroma --cases docs/repro/chroma-path.yaml --check --out report/chroma-path
+python scripts/probe_weaviate.py > report/weaviate.jsonl
+```
+
+### Chroma path collision
+
+The [two-document fixture](repro/chroma-path.yaml) contains only flat metadata. InMemory and Chroma both read back the exact metadata and returned `top-only` for `team == search`. InMemory returned no hits for `author.team == search`. Chroma returned `top-only` again. With Haystack 3.6.0, chroma-haystack 6.0.2 and chromadb 1.5.9, the integration selects the last path component when stripping the metadata prefix. This can widen matches even without storage loss.
+
+### Weaviate schema and negation
+
+The [probe](../scripts/probe_weaviate.py) used four independent Weaviate 1.41.3 servers, weaviate-client 4.25.1 and weaviate-haystack 8.2.2. It varied the UTC suffix on stored dates and the tokenization of `name` independently. Every run used the 18 filterable documents. The positive AND matched only `foo0`. Native NOT returned the expected 17 IDs in all four configurations.
+
+| Stored dates | Inferred type | Name tokenization | Haystack NOT | Expanded native NOT | Date hits on both paths |
+|---|---|---|---:|---:|---|
+| No offset | text | word | 15 | 15 | foobar0, foobar1, foobar2 |
+| UTC | date | word | 15 | 15 | foo0, foo1, foo2 |
+| No offset | text | field | 17 | 17 | foobar0, foobar1, foobar2 |
+| UTC | date | field | 17 | 17 | foo0, foo1, foo2 |
+
+With word tokenization, the expanded negation lost `foo1` and `foo2`. Field tokenization restored both. UTC dates independently restored the three expected 1969 matches. These results identify behavior sensitive to integration translation and schema inference. They do not establish a general server defect.

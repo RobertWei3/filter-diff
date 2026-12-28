@@ -43,12 +43,19 @@ def changes(before, after, path=()):
         yield {"path": list(path), "original": typed(before), "stored": typed(after)}
 
 
+def expected_point_id(target, doc):
+    """Derive physical IDs from the trusted target name, independently of the adapter."""
+    namespace = (
+        HAYSTACK_NAMESPACE if target.startswith("haystack/") else uuid.NAMESPACE_URL
+    )
+    return str(uuid.uuid5(namespace, doc))
+
+
 def snapshot(target, spec, points, after=False):
     framework = target.split("/")[0]
-    namespace = HAYSTACK_NAMESPACE if framework == "haystack" else uuid.NAMESPACE_URL
     expected, names = {}, {}
     for doc, meta in spec.request["docs"].items():
-        names[str(uuid.uuid5(namespace, doc))] = doc
+        names[expected_point_id(target, doc)] = doc
         if after:
             action = spec.request["action"]
             if action == "delete" and doc in spec.matches:
@@ -85,6 +92,70 @@ def snapshot(target, spec, points, after=False):
     yield from changes(expected, actual)
 
 
+SDK_FIELDS = {"sdk_ids", "sdk_filters", "sdk_completed", "parameters"}
+QUERY_FIELDS = SDK_FIELDS | {"ids"}
+VECTOR_FIELDS = QUERY_FIELDS | {"scores"}
+
+
+def evidence_stages(action, public, approximate):
+    """In execution order, the fields produced by each completed stage."""
+    stages = {"setup": (), "write": ()}
+    if approximate:
+        stages["index"] = ("indexed",)
+    stages["read"] = ("before",)
+    if public:
+        stages["public_before"] = ("public_before",)
+    stages["translation"] = ("condition",)
+    if action == "vector":
+        stages[action] = VECTOR_FIELDS
+        if approximate:
+            stages["exact_control"] = ("exact_control",)
+    elif action != "read":
+        stages[action] = QUERY_FIELDS if action == "scan" else ("result",)
+        stages["after"] = ("after",)
+        if public:
+            stages["public_after"] = ("public_after",)
+    return stages
+
+
+def validate_fields(raw, stages, size):
+    required = {"collection"}
+    failed = None
+    if "error_type" in raw:
+        required.update(("error_type", "error_message", "stage"))
+        failed = raw.get("stage")
+        if (
+            failed not in stages
+            or not isinstance(raw.get("error_message"), str)
+            or not isinstance(raw["error_type"], str)
+            or not raw["error_type"].strip()
+        ):
+            raise ValueError("Malformed error")
+        # The driver opens the request trace before entering the SDK call.
+        if failed in ("scan", "vector", "exact_control"):
+            partial = raw.get("exact_control") if failed == "exact_control" else raw
+            if not isinstance(partial, dict) or not isinstance(
+                partial.get("parameters"), list
+            ):
+                raise ValueError("Missing partial request trace")
+            fields = SDK_FIELDS if partial["parameters"] else {"parameters"}
+            if failed == "exact_control":
+                required.add("exact_control")
+                if partial.keys() != fields:
+                    raise ValueError("Invalid partial exact control")
+            else:
+                required.update(fields)
+    for stage, fields in stages.items():
+        if stage == failed:
+            break
+        required.update(fields)
+    if raw.keys() != required:
+        raise ValueError(f"Invalid observation fields: {raw.keys() ^ required}")
+    if "indexed" in required and not _strict_equal(raw["indexed"], size):
+        raise ValueError("Missing index evidence")
+    return failed
+
+
 def score(target, spec, raw):
     """The worker has no authority over status, capability, fixture, or coverage."""
     action = spec.request["action"]
@@ -96,56 +167,17 @@ def score(target, spec, raw):
         return {"status": "inapplicable", "reason": spec.reason}
     if not re.fullmatch("fd_[0-9a-f]{32}", raw["collection"]):
         raise ValueError("Invalid collection identity")
-    required = {"collection", "before", "condition"}
     public = action in ("read", "duplicate") and not target.startswith("native/")
-    if public:
-        required.add("public_before")
-        if action == "duplicate":
-            required.add("public_after")
-    if action in ("vector", "scan"):
-        required.update(
-            ("ids", "sdk_ids", "sdk_filters", "sdk_completed", "parameters")
-        )
-    elif action != "read":
-        required.add("result")
-    if action == "vector":
-        required.add("scores")
-    elif action != "read":
-        required.add("after")
-    if spec.request.get("policy") == "approximate":
-        required.update(("indexed", "exact_control"))
-        if "error_type" not in raw and raw.get("indexed") != len(spec.request["docs"]):
-            raise ValueError("Missing index evidence")
-    if "error_type" in raw:
-        if (
-            raw.keys() - required != {"error_type", "error_message", "stage"}
-            or raw["stage"] not in ("setup", "write", "read", "translation", action)
-            or not all(isinstance(raw[k], str) for k in ("error_type", "error_message"))
-            or not raw["error_type"]
-        ):
-            raise ValueError("Malformed error")
-        from filter_diff.review.decisions import unavailable
-
-        incomplete = raw["stage"] in ("setup", "write", "read") or unavailable(raw)
-        outcome.update(
-            status="error" if incomplete else "failure",
-            stage=raw["stage"],
-            error_type=raw["error_type"],
-            error_message=raw["error_message"].replace(
-                raw["collection"], "<collection>"
-            ),
-        )
-        problems.append("exception")
-        return outcome
-    if raw.keys() != required:
-        raise ValueError(f"Invalid observation fields: {raw.keys() ^ required}")
+    approximate = spec.request.get("policy") == "approximate"
+    stages = evidence_stages(action, public, approximate)
+    failed = validate_fields(raw, stages, len(spec.request["docs"]))
     for stage in ("before", "after"):
         if stage in raw:
             diff = list(snapshot(target, spec, raw[stage], stage == "after"))
             if diff:
                 problems.append(stage + "_storage")
                 outcome[stage] = diff
-            if public:
+            if public and "public_" + stage in raw:
                 docs = dict(spec.request["docs"])
                 if stage == "after" and target.startswith("langchain/"):
                     docs["a"] = REPLACEMENT
@@ -159,19 +191,11 @@ def score(target, spec, raw):
                 if diff:
                     problems.append("public_" + stage + "_storage")
                     outcome["public_" + stage] = diff
-    if action in ("scan", "vector"):
-        approximate = spec.request.get("policy") == "approximate"
+    if "ids" in raw:
         outcome.update(query_result(target, spec, raw, problems, approximate))
-        if approximate:
+        if approximate and failed != "exact_control":
             control = raw["exact_control"]
-            if not isinstance(control, dict) or control.keys() != {
-                "ids",
-                "scores",
-                "sdk_filters",
-                "sdk_ids",
-                "parameters",
-                "sdk_completed",
-            }:
+            if not isinstance(control, dict) or control.keys() != VECTOR_FIELDS:
                 raise ValueError("Invalid exact control")
             errors = []
             exact = query_result(
@@ -184,7 +208,7 @@ def score(target, spec, raw):
             if errors:
                 problems.append("exact_control")
                 outcome["exact_control"] = dict(exact, violations=errors)
-    elif action != "read":
+    elif "result" in raw:
         wanted = len(spec.matches)
         if action == "duplicate":
             wanted = "reject" if target.startswith("haystack/") else "overwrite"
@@ -195,41 +219,131 @@ def score(target, spec, raw):
             problems.append(
                 "duplicate_policy" if action == "duplicate" else "count_or_ack"
             )
-    if problems:
+    if failed:
+        from filter_diff.review.decisions import unavailable
+
+        if (
+            "condition" in raw
+            and "ids" not in raw
+            and not trace.translated(target, spec.request, raw["condition"])
+        ):
+            problems.append("filter_translation")
+            outcome["condition"] = raw["condition"]
+        if failed in ("scan", "vector", "exact_control"):
+            check_interrupted_query(target, spec, raw, outcome)
+        # Unacknowledged writes can have taken effect without a verified postimage.
+        incomplete = failed not in (
+            "translation",
+            "scan",
+            "vector",
+            "count",
+        ) or unavailable(raw)
+        outcome.update(
+            status="error" if incomplete else "failure",
+            stage=failed,
+            error_type=raw["error_type"],
+            error_message=raw["error_message"].replace(
+                raw["collection"], "<collection>"
+            ),
+        )
+        problems.append("exception")
+    elif problems:
         outcome["status"] = "failure"
     return outcome
+
+
+def request_parameters(target, spec, collection, approximate):
+    wanted = {"collection": collection}
+    if spec.request["action"] == "vector":
+        explicit = (
+            target == "native/qdrant/docker"
+            or (
+                target == "langchain/qdrant/docker"
+                and spec.case not in ("init", "replace")
+            )
+            or spec.request.get("policy") == "approximate"
+        )
+        wanted.update(
+            query=QUERY, limit=TOP_K, exact=not approximate if explicit else None
+        )
+    return wanted
+
+
+def validate_sdk_trace(raw):
+    calls = raw["parameters"]
+    filters = raw["sdk_filters"]
+    if not isinstance(filters, list) or not filters:
+        raise ValueError("Missing SDK call")
+    if not isinstance(calls, list) or len(calls) != len(filters):
+        raise ValueError("Missing SDK parameters")
+    if not isinstance(raw["sdk_ids"], list) or not all(
+        isinstance(i, str) for i in raw["sdk_ids"]
+    ):
+        raise ValueError("Invalid SDK IDs")
+    if type(raw["sdk_completed"]) is not bool:
+        raise ValueError("Invalid SDK completion flag")
+
+
+def check_interrupted_query(target, spec, raw, outcome):
+    """Check returned pages without treating an interrupted scan as exhaustive."""
+    exact_control = raw["stage"] == "exact_control"
+    partial = raw["exact_control"] if exact_control else raw
+    calls = partial["parameters"]
+    problems = outcome["violations"]
+    if not calls:
+        return
+    validate_sdk_trace(partial)
+    approximate = spec.request.get("policy") == "approximate" and not exact_control
+    wanted = request_parameters(target, spec, raw["collection"], approximate)
+    if any(not _strict_equal(call, wanted) for call in calls):
+        raise ValueError("Invalid partial request parameters")
+    if not partial["sdk_completed"] and len(calls) == 1 and partial["sdk_ids"]:
+        raise ValueError("Hits without a completed SDK call")
+    details = outcome["partial_query"] = {
+        "calls": len(calls),
+        "sdk_completed": partial["sdk_completed"],
+    }
+    if spec.request.get("policy") == "approximate" and len(calls) != 1:
+        problems.append("request_count")
+    if not trace.sdk_matches(target, spec.request, partial["sdk_filters"]):
+        if "filter_translation" not in problems:
+            problems.append("filter_translation")
+        details["sdk_filters"] = partial["sdk_filters"]
+    ids = partial["sdk_ids"]
+    if spec.request["action"] == "scan":
+        details["sdk_ids"] = sorted(ids)
+    extra = sorted(set(ids) - set(spec.matches))
+    if extra:
+        details["extra_ids"] = extra
+        problems.append("wrong_ids")
+    if len(ids) != len(set(ids)):
+        details["duplicates"] = {k: v for k, v in Counter(ids).items() if v > 1}
+        problems.append("duplicate_ids")
+    if spec.request["action"] == "vector" and partial["sdk_completed"]:
+        row = {"ids": ids, "expected_ids": sorted(spec.matches), "operation": "vector"}
+        assess(row, spec.request["vectors"], not approximate)
+        if row["violations"]:
+            details["invalid_vector"] = row
+            problems.append("sdk_result")
 
 
 def query_result(target, spec, raw, problems, approximate):
     """Check the traced request and response independently for each search mode."""
     action = spec.request["action"]
-    for key in ("ids", "sdk_ids"):
-        if not isinstance(raw[key], list) or not all(
-            isinstance(i, str) for i in raw[key]
-        ):
-            raise ValueError("Invalid IDs")
-    if not isinstance(raw["sdk_filters"], list) or not raw["sdk_filters"]:
-        raise ValueError("Missing SDK call")
+    validate_sdk_trace(raw)
+    if not isinstance(raw["ids"], list) or not all(
+        isinstance(i, str) for i in raw["ids"]
+    ):
+        raise ValueError("Invalid IDs")
     if raw["sdk_completed"] is not True:
         raise ValueError("Incomplete SDK trace")
     if not trace.matches(target, spec.request, raw):
         problems.append("filter_translation")
     vector = action == "vector"
     calls = raw["parameters"]
-    if not isinstance(calls, list) or len(calls) != len(raw["sdk_filters"]):
-        raise ValueError("Missing SDK parameters")
-    wanted = {"collection": raw["collection"]}
-    if vector:
-        explicit = target == "native/qdrant/docker" or (
-            target == "langchain/qdrant/docker" and spec.case not in ("init", "replace")
-        )
-        if spec.request.get("policy") == "approximate":
-            explicit = True
-            if len(calls) != 1:
-                problems.append("request_count")
-        wanted.update(
-            query=QUERY, limit=TOP_K, exact=not approximate if explicit else None
-        )
+    wanted = request_parameters(target, spec, raw["collection"], approximate)
+    if spec.request.get("policy") == "approximate" and len(calls) != 1:
+        problems.append("request_count")
     if any(not _strict_equal(call, wanted) for call in calls):
         problems.append("request_parameters")
     ids = raw["ids"]
@@ -303,13 +417,14 @@ class Evaluation:
         result = score(self.target, spec, raw)
         if spec.suite == "metamorphic" and spec.case != "original":
             base = self.results["metamorphic/original"]
-            if "ids" not in base:
+            if base["status"] == "error" or "ids" not in base:
                 result["status"] = "error"
                 result["violations"].append("missing_original")
             elif "ids" in result and Counter(base["ids"]) != Counter(result["ids"]):
                 result["original_ids"] = base["ids"]
                 result["violations"].append("relation")
-                result["status"] = "failure"
+                if result["status"] != "error":
+                    result["status"] = "failure"
         self.results[spec.key] = result
         return result
 

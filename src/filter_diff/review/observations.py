@@ -195,8 +195,7 @@ def matrix_target(matrix, key, dataset, name, record, server, versions):
         fields(point, ("point_id", "payload", "vector"))
         meta = point["payload"].get(cls.prefix[:-1]) if cls.prefix else point["payload"]
         changes = meta_changes(doc.meta, meta) if isinstance(meta, dict) else {"*": "Missing metadata"}
-        namespace = evaluate.HAYSTACK_NAMESPACE if cls.prefix == "meta." else uuid.NAMESPACE_URL
-        wanted = str(uuid.uuid5(namespace, doc.id))
+        wanted = evaluate.expected_point_id(key, doc.id)
         if point["point_id"] != wanted:
             changes["$point_id"] = f"{wanted} -> {point['point_id']!r}"
         if not _strict_equal(point["vector"], vectors[doc.id]):

@@ -49,21 +49,31 @@ def haystack(expr):
     return expr
 
 
-def matches(target, request, raw):
+def translated(target, request, condition):
     prefix = REGISTRY[tuple(target.split("/"))].prefix
-    runtime, initial = request["filter"], request.get("initial")
+    runtime = request["filter"]
     if runtime is None:
-        if raw["condition"] is not None:
+        if condition is not None:
             return False
     elif prefix == "meta.":
-        if not _strict_equal(
-            haystack(to_haystack(runtime)), haystack(raw["condition"])
-        ):
+        if not _strict_equal(haystack(to_haystack(runtime)), haystack(condition)):
             return False
-    elif not _strict_equal(neutral(runtime, prefix), sdk(raw["condition"])):
+    elif not _strict_equal(neutral(runtime, prefix), sdk(condition)):
         return False
+    return True
+
+
+def matches(target, request, raw):
+    return translated(target, request, raw["condition"]) and sdk_matches(
+        target, request, raw["sdk_filters"]
+    )
+
+
+def sdk_matches(target, request, filters):
+    prefix = REGISTRY[tuple(target.split("/"))].prefix
+    runtime, initial = request["filter"], request.get("initial")
     effective = runtime or initial
     if request.get("policy") == "merge":
         effective = {"op": "AND", "conditions": [initial, runtime]}
     expected = neutral(effective, prefix)
-    return all(_strict_equal(expected, sdk(page)) for page in raw["sdk_filters"])
+    return all(_strict_equal(expected, sdk(page)) for page in filters)

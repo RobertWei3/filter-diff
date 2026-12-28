@@ -1,0 +1,11 @@
+# Neither document has an author. The first query proves the flat field is searchable.
+documents:
+  - {id: top-only, meta: {team: search}}
+  - {id: other, meta: {team: infra}}
+cases:
+  - id: flat-team
+    filter: {field: team, op: "==", value: search}
+    expected_ids: [top-only]
+  - id: absent-author-team
+    filter: {field: author.team, op: "==", value: search}
+    expected_ids: []
