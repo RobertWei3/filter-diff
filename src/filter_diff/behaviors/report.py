@@ -7,7 +7,7 @@ from collections import Counter
 import yaml
 
 from filter_diff.checks import xml_report
-from filter_diff.review.report import text
+from filter_diff.review.report import ann_summary, text
 
 
 def save(out, name, body):
@@ -72,7 +72,9 @@ def write(out, data):
         )
         note = row.get("reason") or row.get("violations") or row.get("ids", "")
         if "recall_at_k" in row:
-            note = f"{note} · Recall@K {row['recall_at_k']}"
+            summary = ann_summary(row)
+            note = f"{row.get('violations') or ''} {summary}".strip()
+            ET.SubElement(case, "system-out").text = summary
         if suite == "mutation":
             note = f"Mutation score {row['score']} · {row['counts']}"
             details += [

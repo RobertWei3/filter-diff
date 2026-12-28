@@ -56,6 +56,16 @@ def partition_summary(outcome):
     return " / ".join(details)
 
 
+def ann_summary(metrics):
+    if metrics is None:
+        return "unavailable"
+    k = len(metrics["expected_top_k"])
+    return (
+        f"{metrics['ids']} · Recall@{k} {metrics['recall_at_k']} · "
+        f"returned {len(metrics['ids'])}/{k} · shortfall {metrics['shortfall']}"
+    )
+
+
 def markdown(data):
     lines = [
         "# filter-diff review",
@@ -102,6 +112,16 @@ def markdown(data):
             f"| {row['decision']} | {target} | {op} | {text(dataset)}/{text(case)} | "
             f"{outcome(row['base'])} | {outcome(after)} | {impact} | {text(note)[:250]} |"
         )
+    approximate = [r for r in data["results"] if "ann" in r]
+    if approximate:
+        lines += [
+            "", "## Approximate retrieval", "",
+            "Recall and shortfall are measurements. The decision checks the filter, scores, order and K limit.",
+            "", "| Target | Case | Base | Head |", "|---|---|---|---|",
+        ]
+        for row in approximate:
+            first, second = (text(ann_summary(row["ann"].get(side))) for side in ("base", "head"))
+            lines.append(f"| {row['target']} | {text(row['case'])} | {first} | {second} |")
     mapped = [row for row in data["results"] if "partitions" in row["head"] or "partitions" in row["base"]]
     if mapped:
         lines += [
@@ -146,7 +166,8 @@ def junit(data):
             ET.SubElement(test, "system-err").text = json.dumps(
                 {side: row[side].get("partitions") for side in ("base", "head")}
             )
-        ET.SubElement(test, "system-out").text = decision
+        detail = "\n" + json.dumps(row["ann"]) if "ann" in row else ""
+        ET.SubElement(test, "system-out").text = decision + detail
     suite.attrib.update(
         tests=str(len(suite)),
         errors=str(len(suite.findall("*/error"))),

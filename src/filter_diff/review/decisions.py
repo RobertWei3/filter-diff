@@ -246,7 +246,7 @@ def validate(data, config, datasets, sha):
             plans = list(behaviors.probes(target, behaviors.SUITES, 1, config["behaviors"]))
             outcomes = evaluate.evaluate(target, plans, data["behaviors"][target])
             for spec in plans:
-                results[target, spec.suite, "behaviors", spec.case] = evaluate.comparable(outcomes[spec.key])
+                results[target, spec.suite, "behaviors", spec.case] = outcomes[spec.key]
     return results
 
 
@@ -312,6 +312,12 @@ def compare(base, head, rules, today):
             before, after = base.get(key, intact), head.get(key, intact)
         else:
             before, after = base[key], head[key]
+        ann = {}
+        if key[2] == "behaviors":
+            for side, outcome in (("base", before), ("head", after)):
+                if "recall_at_k" in outcome:
+                    ann[side] = {k: outcome[k] for k in ("ids", "expected_top_k", "recall_at_k", "shortfall")}
+            before, after = evaluate.comparable(before), evaluate.comparable(after)
         decision = classify(before, after)
         target, operation, _, _ = key
         optional = (
@@ -322,6 +328,8 @@ def compare(base, head, rules, today):
         if before["status"] == "inapplicable" and not optional:
             decision = "incomplete"
         row = dict(zip(KEY, key), base=before, head=after, decision=decision)
+        if ann:
+            row["ann"] = ann
         if decision in BLOCK or decision == "pre_existing":
             row["fingerprint"] = fingerprint(after)
             rule = rules.get(key)

@@ -1,6 +1,8 @@
 """Controller-owned fixtures, operation contracts and capability selection."""
 
 from dataclasses import dataclass
+from math import sqrt
+from random import Random
 
 from filter_diff.behaviors.generate import expected, generate
 from filter_diff.cases import CATALOG, load_case_file
@@ -58,6 +60,18 @@ def request(action, docs, expr=None, *, scores=None, **kwargs):
     }
 
 
+def spread_vectors(vectors):
+    """Keep every query score but spread directions at nearly constant norm."""
+    rng = Random(42)
+    for vector in vectors.values():
+        direction = [rng.uniform(-1, 1) for _ in range(3)]
+        scale = sqrt(
+            (len(vectors) ** 2 - vector[0] ** 2) / sum(x * x for x in direction)
+        )
+        # Integer coordinates round-trip exactly in float32.
+        vector[1:] = [float(round(x * scale)) for x in direction]
+
+
 def generated(seed, docs, expr, action):
     return Probe(
         "generated",
@@ -111,6 +125,11 @@ def probes(target, suites, seed, count):
             if label == "approximate" and not reason:
                 docs = {f"p{i}": {"active": i % 2 == 0} for i in range(2048)}
                 ids = [f"p{i}" for i in range(0, 2048, 2)]
+                control = request(
+                    "vector", docs, runtime, initial=initial, policy=label
+                )
+                spread_vectors(control["vectors"])
+                yield Probe("retrieval", "approximate-spread", control, ids)
             yield Probe(
                 "retrieval",
                 label,

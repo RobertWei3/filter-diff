@@ -23,7 +23,7 @@ def index(adapter):
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
         info = client.get_collection(name)
-        if info.indexed_vectors_count and info.indexed_vectors_count >= len(
+        if info.status == "green" and info.indexed_vectors_count == len(
             adapter.vectors
         ):
             return info.indexed_vectors_count
@@ -158,6 +158,21 @@ def filtered(adapter, action, condition, patch):
     return client.delete(name, points_selector=condition, wait=True).status.value
 
 
+def query(adapter, spec, condition, row):
+    action = spec["action"]
+    trace = {}
+    with parameters(adapter, action, row), adapter.observe(action, trace):
+        if action == "vector":
+            hits = vector(adapter, spec, condition)
+            row["ids"] = [doc for doc, _ in hits]
+            row["scores"] = [score for _, score in hits]
+        else:
+            row["ids"] = list(adapter.scan(condition))
+    row["sdk_filters"] = trace["sdk_filters"]
+    row["sdk_ids"] = trace["sdk_ids"]
+    row["sdk_completed"] = trace.get("sdk_completed", False)
+
+
 def observe(target, server, spec):
     """One disposable snapshot per operation. No expected sets enter this function."""
     spec = deepcopy(spec)
@@ -186,17 +201,11 @@ def observe(target, server, spec):
         row["condition"] = encode(condition)
         stage = action
         if action in ("vector", "scan"):
-            trace = {}
-            with parameters(adapter, action, row), adapter.observe(action, trace):
-                if action == "vector":
-                    hits = vector(adapter, spec, condition)
-                    row["ids"] = [doc for doc, _ in hits]
-                    row["scores"] = [score for _, score in hits]
-                else:
-                    row["ids"] = list(adapter.scan(condition))
-            row["sdk_filters"] = trace["sdk_filters"]
-            row["sdk_ids"] = trace["sdk_ids"]
-            row["sdk_completed"] = trace.get("sdk_completed", False)
+            query(adapter, spec, condition, row)
+            if spec.get("policy") == "approximate":
+                # Same index, same filter. Never use the exact hits to fill an ANN response.
+                control = row["exact_control"] = {}
+                query(adapter, dict(spec, policy="runtime"), condition, control)
         elif action == "duplicate":
             try:
                 adapter.write([DocSpec("a", spec["replacement"])])

@@ -27,6 +27,8 @@ The verifier needs Docker and fresh destinations. Reports include full synthetic
 
 Haystack and Native use complete scans for generated, metamorphic and mutation cases. LangChain uses top-two vector retrieval. Its public API lacks complete filtered scans, counts and filtered writes. LangChain's retriever accepts initial search arguments and a runtime replacement. Only Haystack exposes the tested merge policy. The native SDK has no retriever constructor policy. For approximate retrieval, Native and LangChain request server search with exact disabled after verifying 2,048 indexed vectors. Report Recall@2 against independent exact ranks. The server chooses its internal query plan. No assertion depends on an exact tie winner or a recall threshold.
 
+The [filtered ANN experiment](PHASE4_ANN.md) compares two vector geometries, search settings, payload indexing, two SDKs and two server versions. The Docker retrieval suite keeps the original stress case and adds a directionally diverse control. Both check exact results on the same index, then report approximate recall and result shortfall separately in JSON, Markdown and JUnit. A passing contract can still have low recall.
+
 The controller checks raw observations and never filters backend hits to repair results. The original 44-case catalog retains its ID contracts. Review compares storage changes independently, including changes on documents outside a filter. Unchanged intact fixtures remain in the raw evidence. Missing required evidence takes precedence over contract failures.
 
 ## Reproduce failures

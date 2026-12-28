@@ -2,6 +2,8 @@
 
 The controller used CPython 3.14.8 on macOS arm64, the [locked packages](../ci/review.txt) and Qdrant server 1.20.0. The installed wheel ran outside the checkout with 141 distributions checked. These are local results on the uncommitted implementation based on 68dd020. No hosted workflow was dispatched.
 
+See the [subsequent filtered retrieval investigation](PHASE4_ANN.md) for the 200-index control experiment, changes to approximate retrieval checks and follow-up verification. The counts below describe the original run.
+
 ## Behavior verifier
 
 The [verifier](../scripts/verify_behaviors.py) exercised Haystack 3.6.0 with qdrant-haystack 15.0.1, langchain-qdrant 1.1.0 and qdrant-client 1.20.0, both embedded and server modes. The positive run used 488 distinct non-mutation collections. It recorded 494 passes and 28 inapplicable cells. The verifier checked all three report formats, failure fixtures and six separate replay commands.

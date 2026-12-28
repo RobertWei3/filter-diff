@@ -5,6 +5,7 @@ import re
 import uuid
 from collections import Counter
 from copy import deepcopy
+from itertools import pairwise
 
 from filter_diff.behaviors import trace
 from filter_diff.behaviors.plan import PATCH, REPLACEMENT
@@ -112,7 +113,7 @@ def score(target, spec, raw):
     elif action != "read":
         required.add("after")
     if spec.request.get("policy") == "approximate":
-        required.add("indexed")
+        required.update(("indexed", "exact_control"))
         if "error_type" not in raw and raw.get("indexed") != len(spec.request["docs"]):
             raise ValueError("Missing index evidence")
     if "error_type" in raw:
@@ -159,94 +160,30 @@ def score(target, spec, raw):
                     problems.append("public_" + stage + "_storage")
                     outcome["public_" + stage] = diff
     if action in ("scan", "vector"):
-        for key in ("ids", "sdk_ids"):
-            if not isinstance(raw[key], list) or not all(
-                isinstance(i, str) for i in raw[key]
-            ):
-                raise ValueError("Invalid IDs")
-        if not isinstance(raw["sdk_filters"], list) or not raw["sdk_filters"]:
-            raise ValueError("Missing SDK call")
-        if raw["sdk_completed"] is not True:
-            raise ValueError("Incomplete SDK trace")
-        if not trace.matches(target, spec.request, raw):
-            problems.append("filter_translation")
-        vector = action == "vector"
-        calls = raw["parameters"]
-        if not isinstance(calls, list) or len(calls) != len(raw["sdk_filters"]):
-            raise ValueError("Missing SDK parameters")
-        wanted = {"collection": raw["collection"]}
-        if vector:
-            indexed = spec.request.get("policy") == "approximate"
-            explicit = target.startswith("native/") and target.endswith("/docker")
-            if target == "langchain/qdrant/docker" and spec.case not in (
-                "init",
-                "replace",
-            ):
-                explicit = True
-            wanted.update(
-                query=QUERY,
-                limit=TOP_K,
-                exact=False if indexed else True if explicit else None,
+        approximate = spec.request.get("policy") == "approximate"
+        outcome.update(query_result(target, spec, raw, problems, approximate))
+        if approximate:
+            control = raw["exact_control"]
+            if not isinstance(control, dict) or control.keys() != {
+                "ids",
+                "scores",
+                "sdk_filters",
+                "sdk_ids",
+                "parameters",
+                "sdk_completed",
+            }:
+                raise ValueError("Invalid exact control")
+            errors = []
+            exact = query_result(
+                target,
+                spec,
+                dict(control, collection=raw["collection"], condition=raw["condition"]),
+                errors,
+                False,
             )
-        if any(not _strict_equal(call, wanted) for call in calls):
-            problems.append("request_parameters")
-        ids = raw["ids"]
-        exact = spec.request.get("policy") != "approximate"
-        vectors = spec.request["vectors"]
-        row = {"ids": ids, "expected_ids": sorted(spec.matches), "operation": action}
-        assess(row, vectors, exact)
-        problems.extend(row.pop("violations"))
-        row.pop("status")
-        if Counter(ids) != Counter(raw["sdk_ids"]) or (
-            vector and ids != raw["sdk_ids"]
-        ):
-            problems.append("conversion")
-            row["lost_in_conversion"] = dict(Counter(raw["sdk_ids"]) - Counter(ids))
-            row["added_in_conversion"] = dict(Counter(ids) - Counter(raw["sdk_ids"]))
-        if "ranking_or_count" in problems:
-            row["actual_ranks"] = [vectors[i][0] if i in vectors else None for i in ids]
-        if "top_k" in problems:
-            row["returned_count"] = len(ids)
-        if "duplicate_ids" in problems:
-            row["duplicates"] = {
-                k: count for k, count in Counter(ids).items() if count > 1
-            }
-        if not vector:
-            row["ids"] = sorted(ids)
-        elif not exact:
-            values = raw["scores"]
-            if (
-                not isinstance(values, list)
-                or len(values) != len(ids)
-                or any(
-                    type(v) not in (float, int) or not math.isfinite(v) for v in values
-                )
-            ):
-                raise ValueError("Invalid approximate scores")
-            # Recall is a measurement, separate from membership and the K limit.
-            top = sorted(spec.matches, key=lambda i: -vectors[i][0])[:TOP_K]
-            row["recall_at_k"] = len(set(ids).intersection(top)) / len(top)
-        else:
-            values = raw["scores"]
-            unscored = target.startswith("langchain/") and spec.case in (
-                "init",
-                "replace",
-            )
-            if not isinstance(values, list) or len(values) != len(ids):
-                raise ValueError("Invalid score count")
-            for doc, value in zip(ids, values):
-                if unscored and value is None:
-                    continue
-                if type(value) not in (float, int) or not math.isfinite(value):
-                    raise ValueError("Invalid score")
-                if doc in vectors and not math.isclose(
-                    value, vectors[doc][0], abs_tol=1e-6
-                ):
-                    problems.append("score")
-                    row.setdefault("incorrect_scores", []).append(
-                        {"expected": vectors[doc][0], "actual": value}
-                    )
-        outcome.update(row)
+            if errors:
+                problems.append("exact_control")
+                outcome["exact_control"] = dict(exact, violations=errors)
     elif action != "read":
         wanted = len(spec.matches)
         if action == "duplicate":
@@ -261,6 +198,91 @@ def score(target, spec, raw):
     if problems:
         outcome["status"] = "failure"
     return outcome
+
+
+def query_result(target, spec, raw, problems, approximate):
+    """Check the traced request and response independently for each search mode."""
+    action = spec.request["action"]
+    for key in ("ids", "sdk_ids"):
+        if not isinstance(raw[key], list) or not all(
+            isinstance(i, str) for i in raw[key]
+        ):
+            raise ValueError("Invalid IDs")
+    if not isinstance(raw["sdk_filters"], list) or not raw["sdk_filters"]:
+        raise ValueError("Missing SDK call")
+    if raw["sdk_completed"] is not True:
+        raise ValueError("Incomplete SDK trace")
+    if not trace.matches(target, spec.request, raw):
+        problems.append("filter_translation")
+    vector = action == "vector"
+    calls = raw["parameters"]
+    if not isinstance(calls, list) or len(calls) != len(raw["sdk_filters"]):
+        raise ValueError("Missing SDK parameters")
+    wanted = {"collection": raw["collection"]}
+    if vector:
+        explicit = target == "native/qdrant/docker" or (
+            target == "langchain/qdrant/docker" and spec.case not in ("init", "replace")
+        )
+        if spec.request.get("policy") == "approximate":
+            explicit = True
+            if len(calls) != 1:
+                problems.append("request_count")
+        wanted.update(
+            query=QUERY, limit=TOP_K, exact=not approximate if explicit else None
+        )
+    if any(not _strict_equal(call, wanted) for call in calls):
+        problems.append("request_parameters")
+    ids = raw["ids"]
+    exact = not approximate
+    vectors = spec.request["vectors"]
+    row = {"ids": ids, "expected_ids": sorted(spec.matches), "operation": action}
+    assess(row, vectors, exact)
+    problems.extend(row.pop("violations"))
+    row.pop("status")
+    if Counter(ids) != Counter(raw["sdk_ids"]) or (vector and ids != raw["sdk_ids"]):
+        problems.append("conversion")
+        row["lost_in_conversion"] = dict(Counter(raw["sdk_ids"]) - Counter(ids))
+        row["added_in_conversion"] = dict(Counter(ids) - Counter(raw["sdk_ids"]))
+    if "ranking_or_count" in problems:
+        row["actual_ranks"] = [vectors[i][0] if i in vectors else None for i in ids]
+    if "top_k" in problems:
+        row["returned_count"] = len(ids)
+    if "duplicate_ids" in problems:
+        row["duplicates"] = {k: count for k, count in Counter(ids).items() if count > 1}
+    if not vector:
+        row["ids"] = sorted(ids)
+    else:
+        values = raw["scores"]
+        unscored = (
+            exact
+            and target.startswith("langchain/")
+            and spec.case in ("init", "replace")
+        )
+        if not isinstance(values, list) or len(values) != len(ids):
+            raise ValueError("Invalid score count")
+        for doc, value in zip(ids, values):
+            if unscored and value is None:
+                continue
+            if type(value) not in (float, int) or not math.isfinite(value):
+                raise ValueError("Invalid score")
+            if doc in vectors and not math.isclose(
+                value, vectors[doc][0], abs_tol=1e-6
+            ):
+                problems.append("score")
+                row.setdefault("incorrect_scores", []).append(
+                    {"expected": vectors[doc][0], "actual": value}
+                )
+        if not exact:
+            # Candidate selection is approximate. Scores still use the original
+            # unquantized vectors, and the returned ranking must be descending.
+            if any(a < b for a, b in pairwise(values)):
+                problems.append("score_order")
+                row["actual_scores"] = values
+            top = sorted(spec.matches, key=lambda i: -vectors[i][0])[:TOP_K]
+            row["expected_top_k"] = top
+            row["recall_at_k"] = len(set(ids).intersection(top)) / len(top)
+            row["shortfall"] = max(0, len(top) - len(ids))
+    return row
 
 
 class Evaluation:
@@ -306,6 +328,7 @@ def comparable(outcome):
     result = deepcopy(outcome)
     if result.get("operation") == "vector":
         result.pop("recall_at_k", None)
+        result.pop("shortfall", None)
         # Raw frames retain every hit. Compare the independently verified violations,
         # including outside IDs, incorrect scores and actual ranks, without incidental hits.
         result.pop("ids", None)

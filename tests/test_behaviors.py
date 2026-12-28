@@ -67,9 +67,21 @@ def record(spec, ids=None):
             raw["parameters"][0].update(
                 query=[1.0, 0.0, 0.0, 0.0],
                 limit=2,
-                exact=False if spec.case == "approximate" else None,
+                exact=False if spec.request.get("policy") == "approximate" else None,
             )
             raw["scores"] = [spec.request["vectors"][i][0] for i in ids]
+            if spec.request.get("policy") == "approximate":
+                top = sorted(
+                    spec.matches, key=lambda i: -spec.request["vectors"][i][0]
+                )[:2]
+                raw["exact_control"] = {
+                    "parameters": [dict(raw["parameters"][0], exact=True)],
+                    "sdk_completed": True,
+                    "sdk_filters": [deepcopy(condition)],
+                    "ids": top,
+                    "sdk_ids": top.copy(),
+                    "scores": [spec.request["vectors"][i][0] for i in top],
+                }
         else:
             raw["after"] = deepcopy(raw["before"])
     return raw
@@ -744,3 +756,124 @@ def test_same_violation_despite_legal_hit_variation():
     assert decisions.classify(outside("ed"), outside("ea")) == "pre_existing"
     assert decisions.classify(outside("ed"), outside("ba")) == "changed_failure"
     assert decisions.classify(outside("ed"), outside("eb")) == "worsened"
+
+
+def test_ann_geometry_control_preserves_the_original_oracle():
+    def fixtures():
+        return {
+            spec.case: spec
+            for spec in plan.probes("native/qdrant/docker", ["retrieval"], 1, 1)
+            if spec.request["policy"] == "approximate"
+        }
+
+    cases = fixtures()
+    assert cases == fixtures()
+    original = cases["approximate"]
+    spread = cases["approximate-spread"]
+    assert original.matches == spread.matches == [f"p{i}" for i in range(0, 2048, 2)]
+    assert original.request["docs"] == spread.request["docs"]
+    assert original.request["filter"] == spread.request["filter"]
+    for i, (key, vector) in enumerate(original.request["vectors"].items()):
+        other = spread.request["vectors"][key]
+        assert vector == [i + 1, 1, 0, 0] and other[0] == vector[0]
+        assert all(v.is_integer() for v in other)
+        assert abs(sum(v * v for v in other) ** 0.5 - 2048) < 1
+
+
+def test_ann_control_and_response_are_checked_independently():
+    spec = probe("retrieval", "runtime")
+    approx = plan.Probe(
+        "retrieval",
+        "approximate",
+        dict(spec.request, policy="approximate"),
+        spec.matches,
+    )
+    raw = dict(record(approx, "a"), indexed=5)
+    result = evaluate.score(NATIVE, approx, raw)
+    assert result["ids"] == ["a"] and result["expected_top_k"] == ["d", "c"]
+    assert result["shortfall"] == 1 and result["recall_at_k"] == 0
+    assert result["status"] == "pass"
+    for drift in ({"collection": "foreign"}, {"limit": 3}, {"exact": False}):
+        broken = deepcopy(raw)
+        broken["exact_control"]["parameters"][0].update(drift)
+        assert evaluate.score(NATIVE, approx, broken)["violations"] == ["exact_control"]
+    raw["exact_control"].update(ids=["c"], sdk_ids=["c"], scores=[3.0])
+    broken = evaluate.score(NATIVE, approx, raw)
+    assert broken["status"] == "failure"
+    assert "ranking_or_count" in broken["exact_control"]["violations"]
+    del raw["exact_control"]
+    with pytest.raises(ValueError):
+        evaluate.score(NATIVE, approx, raw)
+    wrong = dict(record(approx, "dc"), indexed=5, scores=[400, 300])
+    assert "score" in evaluate.score(NATIVE, approx, wrong)["violations"]
+    assert (
+        "score_order"
+        in evaluate.score(NATIVE, approx, dict(record(approx, "cd"), indexed=5))[
+            "violations"
+        ]
+    )
+
+
+def test_ann_metrics_survive_review_without_masking_regressions():
+    from filter_diff.review import report
+
+    spec = probe("retrieval", "runtime")
+    approx = plan.Probe(
+        "retrieval",
+        "approximate",
+        dict(spec.request, policy="approximate"),
+        spec.matches,
+    )
+    key = (NATIVE, "retrieval", "behaviors", "approximate")
+
+    def side(hits):
+        return {
+            key: evaluate.score(NATIVE, approx, dict(record(approx, hits), indexed=5))
+        }
+
+    (row,) = decisions.compare(side("dc"), side("a"), {}, "2026-12-28")
+    assert row["decision"] == "unchanged"
+    assert row["ann"]["base"]["recall_at_k"] == 1
+    assert row["ann"]["head"]["ids"] == ["a"]
+    assert row["ann"]["head"]["shortfall"] == 1
+    data = {
+        "results": [row],
+        "review": [],
+        "errors": [],
+        "reasons": [],
+        "seconds": 1,
+        "replay": "test",
+        "targets": [NATIVE],
+    }
+    report.summarize(data)
+    assert "returned 1/2 · shortfall 1" in report.markdown(data)
+    assert "shortfall" in report.junit(data)
+    for invalid in ("dd", "e", "cd"):
+        (failure,) = decisions.compare(side("dc"), side(invalid), {}, "2026-12-28")
+        assert failure["decision"] == "regression"
+
+
+def test_ann_experiment_uses_independent_truth_and_preserves_short_results():
+    import runpy
+
+    script = Path(__file__).resolve().parents[1] / "scripts/verify_ann.py"
+    measure = runpy.run_path(str(script))["measure"]
+    hits = [[2044, 2045.0]]
+    assert measure(hits, 2, True) == {
+        "hits": hits,
+        "truth": [2046, 2044],
+        "recall": 0.5,
+        "shortfall": 1,
+    }
+    assert measure([], 2, False)["truth"] == [2047, 2045]
+    assert measure([], 2, None)["truth"] == [2047, 2046]
+    assert measure([], 10, True)["truth"][-1] == 2028
+    for bad in (
+        hits * 2,
+        [[2047, 2048]],
+        [[2046, 0]],
+        hits + [[2046, 2047]],
+        [[6, 7], [4, 5], [2, 3]],
+    ):
+        with pytest.raises(ValueError):
+            measure(bad, 2, True)

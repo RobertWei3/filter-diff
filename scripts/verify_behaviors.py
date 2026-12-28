@@ -31,7 +31,18 @@ def execute(folder, command, code):
             and case.get("classname") == row["target"] + "." + row["suite"]
         )
         assert f"| {row['target']} | {row['suite']} | {name} | {status} |" in md
-        assert [c.tag for c in case] == {
+        tags = []
+        if name in {"approximate", "approximate-spread"} and status == "pass":
+            tags.append("system-out")
+            raw = row["observation"]
+            top = ["p2046", "p2044"]
+            assert raw["indexed"] == 2048 and raw["exact_control"]["ids"] == top
+            assert row["expected_top_k"] == top
+            assert row["recall_at_k"] == len(set(raw["ids"]).intersection(top)) / 2
+            assert row["shortfall"] == 2 - len(raw["ids"])
+            note = f"returned {len(raw['ids'])}/2 · shortfall {row['shortfall']}"
+            assert note in case.findtext("system-out") and note in md
+        assert [c.tag for c in case] == tags + {
             "pass": [],
             "inapplicable": ["skipped"],
             "failure": ["failure"],
@@ -57,7 +68,7 @@ def verify(out):
         assert suites["consistency"] == (0 if key[0] == "langchain" else 8)
         assert suites["retrieval"] == {"haystack": 6, "langchain": 5, "native": 3}[
             key[0]
-        ] + (key[0] != "haystack" and key[2] == "docker")
+        ] + 2 * (key[0] != "haystack" and key[2] == "docker")
         for row in rows:
             if row["status"] == "inapplicable":
                 assert row["reason"]
