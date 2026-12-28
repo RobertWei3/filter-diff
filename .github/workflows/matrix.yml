@@ -2,6 +2,11 @@ name: Full Compatibility Matrix
 
 on:
   workflow_dispatch:
+    inputs:
+      dependency-sweep:
+        description: Run the weekly Qdrant SDK comparison on the same commit
+        type: boolean
+        default: false
   schedule:
     - cron: '13 2 * * *'
     - cron: '43 5 * * 0'
@@ -13,4 +18,4 @@ jobs:
   matrix:
     uses: ./.github/workflows/review.yml
     with:
-      dependency-sweep: ${{ github.event.schedule == '43 5 * * 0' }}
+      dependency-sweep: ${{ github.event.schedule == '43 5 * * 0' || (github.event_name == 'workflow_dispatch' && inputs.dependency-sweep) }}

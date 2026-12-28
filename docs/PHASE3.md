@@ -82,9 +82,11 @@ The UTC date is inclusive. Only the matching new failure can be excepted. An exp
 |---|---|---|
 | [CI](../.github/workflows/ci.yml) | Push and pull request | Build and install the proposed wheel, check dependencies and packaged resources, run Ruff, unit tests and live isolation tests. |
 | [Regression Review](../.github/workflows/review.yml) | Pull request or reusable call | Compare affected targets against the trusted base and publish the advisory summary. |
-| [Full Compatibility Matrix](../.github/workflows/matrix.yml) | Manual, daily at 02:13 UTC and Sundays at 05:43 UTC | Compare all targets with the previous commit. The separate Sunday sweep compares two SDK versions on the same commit. |
+| [Full Compatibility Matrix](../.github/workflows/matrix.yml) | Manual, daily at 02:13 UTC and Sundays at 05:43 UTC | Compare all targets with the previous commit by default. The Sunday sweep and its manual option compare two SDK versions on the same commit. |
 
 In Actions, select **Full Compatibility Matrix → Run workflow** for the full check. The matrix calls the same reusable comparison jobs as PR reviews. Its event selects full scope. CI runs in separate disposable jobs with no credentials persisted. Use the CI quality job as the required check in repository rules. Branch protection is configured separately.
+
+Enable **Run the weekly Qdrant SDK comparison on the same commit** to run the Sunday sweep on demand. The equivalent CLI command is `gh workflow run matrix.yml --ref main -f dependency-sweep=true`. The sweep holds the source revision fixed and changes only `qdrant-client` from 1.20.0 to 1.21.0. Check both revision IDs and the two dependency maps in `results.json`. An explicit alternate environment requests review (exit 3) even when all outcomes are unchanged.
 
 External callers should pin `review.yml` to a reviewed commit and set `harness-repository` to the trusted filter-diff repository and `harness-sha` to its full commit ID. The subject is the caller repository. The default harness for a PR comes from the base SHA. Bootstrap needs a trusted commit containing Phase 3. A PR introducing the workflow on an older base cannot use its own harness to approve itself. The comparison fails closed if the trusted lock is missing.
 

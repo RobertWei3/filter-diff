@@ -119,11 +119,15 @@ def test_independent_triggers_and_read_only_jobs(jobs):
     assert set(review["on"]) == {"pull_request", "workflow_call"}
     assert set(matrix["on"]) == {"schedule", "workflow_dispatch"}
     assert matrix["on"]["schedule"] == [{"cron": "13 2 * * *"}, {"cron": "43 5 * * 0"}]
+    sweep = matrix["on"]["workflow_dispatch"]["inputs"]["dependency-sweep"]
+    assert sweep["type"] == "boolean" and sweep["default"] == "false"
+    assert sweep.get("required", "false") == "false"
     call = matrix["jobs"]["matrix"]
     assert call["uses"] == "./.github/workflows/review.yml"
     assert (
         call["with"]["dependency-sweep"]
-        == "${{ github.event.schedule == '43 5 * * 0' }}"
+        == "${{ github.event.schedule == '43 5 * * 0' || "
+        "(github.event_name == 'workflow_dispatch' && inputs.dependency-sweep) }}"
     )
     assert (
         jobs["compare"]["env"]["SCOPE"]
@@ -221,10 +225,15 @@ def test_compare_script_requires_matching_artifacts(
 
 
 @pytest.mark.parametrize(
-    ("supported", "scope", "seeds"),
-    [(False, "auto", None), (True, "auto", 4), (True, "full", 64)],
+    ("supported", "scope", "seeds", "sweep"),
+    [
+        (False, "auto", None, False),
+        (True, "auto", 4, False),
+        (True, "full", 64, False),
+        (True, "full", 64, True),
+    ],
 )
-def test_bootstrap_uses_only_the_trusted_cli(tmp_path, jobs, supported, scope, seeds):
+def test_bootstrap_uses_only_the_trusted_cli(tmp_path, jobs, supported, scope, seeds, sweep):
     import sys
 
     step = next(
@@ -249,10 +258,10 @@ echo tests > evidence/junit.xml
         cwd=tmp_path,
         env=dict(
             os.environ,
-            BASE="a",
+            BASE="b" if sweep else "a",
             HEAD_REV="b",
             SCOPE=scope,
-            SWEEP="false",
+            SWEEP=str(sweep).lower(),
             **step["env"],
         ),
         timeout=10,
@@ -261,6 +270,10 @@ echo tests > evidence/junit.xml
         text=True,
     )
     args = shlex.split((tmp_path / "args").read_text())
+    assert ("--head-site" in args) == sweep
+    if sweep:
+        assert args[args.index("--head-site") + 1] == "sweep"
+        assert args[args.index("--base") + 1] == args[args.index("--head") + 1] == "b"
     assert ("--behaviors" in args) == supported
     assert ("::warning::" in result.stdout) == (not supported)
     if supported:
