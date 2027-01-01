@@ -5,10 +5,63 @@ import pytest
 
 from filter_diff.cases import load_suite
 from filter_diff.compat.evidence import digest
-from filter_diff.history import archive, engine
+from filter_diff.history import archive, engine, local
+from filter_diff.history.diagnosis import explain
 from filter_diff.review import observations
 
 TARGET = "native/qdrant/local"
+
+
+def test_changed_score_blocks_even_without_advisories():
+    runs = engine.bundled()
+    a, b = "52264875763-base", "52264875763-head"
+    for name, score in [(a, 5.0), (b, 999.0)]:
+        runs[name]["meta"]["advisory"] = []
+        cell = next(
+            c
+            for c in runs[name]["cells"]
+            if c["key"] == [TARGET, "retrieval", "behaviors", "runtime"]
+        )
+        value = {
+            "status": "failure",
+            "operation": "vector",
+            "violations": ["score"],
+            "incorrect_scores": {"d": score},
+        }
+        cell.update(
+            actual=local.projection(value),
+            output=digest(value),
+            fingerprint=digest(value),
+        )
+    report = engine.compare(runs, a, b, "source")
+    assert report["exit_code"] == 1 and report["counts"]["changed_failure"] == 1
+
+
+@pytest.mark.parametrize(
+    "error", ["wrong_ids", "ranking_or_count", "score", "request_parameters"]
+)
+def test_exact_cause(error):
+    value = {
+        "status": "failure",
+        "violations": ["exact_control"],
+        "exact_control": {"violations": [error]},
+    }
+    row = {
+        "target": TARGET,
+        "operation": "retrieval",
+        "dataset": "behaviors",
+        "case": "approximate",
+        "base": {"status": "pass"},
+        "head": local.projection(value),
+        "trace": None,
+        "changed": True,
+        "decision": "regression",
+    }
+    actual = explain(row, {})
+    assert actual["category"] == (
+        "request_mismatch" if error == "request_parameters" else "unknown"
+    )
+    assert error in actual["observation"]["exact_control"]["violations"]
 
 
 def test_nested_negation():
@@ -76,6 +129,33 @@ def test_reject_weak_numeric_equivalence(change):
     }
     with pytest.raises(ValueError):
         list(decisions.matrix_rows(data | change, {}))
+
+
+@pytest.mark.parametrize(
+    ("stage", "boundary"),
+    [
+        ("after", "after_readback"),
+        ("public_before", "public_before"),
+        ("public_after", "public_after"),
+    ],
+)
+def test_postimage_explanation(stage, boundary):
+    result = {
+        "status": "failure",
+        "violations": [stage + "_storage"],
+        stage: [{"path": ["b", "tag"]}],
+    }
+    row = {
+        "target": TARGET,
+        "operation": "consistency",
+        "dataset": "behaviors",
+        "case": "update-partial",
+        "trace": None,
+        "head": local.projection(result),
+        "decision": "regression",
+        "changed": True,
+    }
+    assert explain(row, {})["first"] == boundary
 
 
 def test_cross_run_readback_only_expands_for_failures():
