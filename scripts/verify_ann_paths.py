@@ -11,10 +11,11 @@ from importlib.metadata import version
 from pathlib import Path
 from unittest.mock import patch
 
-from verify_ann import IDS, query, request, verify_clients
+from verify_ann import IDS, ContractViolation, query, request, verify_clients
 
 from filter_diff.adapters.qdrant import Native
 from filter_diff.behaviors import evaluate, operations, plan
+from filter_diff.history.partial import confirmed
 from filter_diff.services import QDRANT, Sandbox, handle_termination
 
 PROFILES = (
@@ -26,7 +27,14 @@ PROFILES = (
 )
 
 
-def capture(server, profile):
+def check_outcome(result):
+    if finding := confirmed(result):
+        raise ContractViolation("Behavior contract failed", finding)
+    if result["status"] != "pass":
+        raise ValueError("Incomplete behavior evidence")
+
+
+def capture(server, profile, checkpoint=None):
     """Change only the batch size for the two alternate ingestion controls."""
     from langchain_qdrant import QdrantVectorStore
     from qdrant_client import QdrantClient
@@ -60,19 +68,20 @@ def capture(server, profile):
 
             stack.enter_context(patch.object(Native, "write", batched))
         raw = operations.observe(target, server, probe.request)
-    result = evaluate.score(target, probe, raw)
-    if result["status"] != "pass":
-        raise ValueError(
-            f"Invalid {profile} observation at {raw.get('stage')}: {result['violations']}"
+    if checkpoint is not None:
+        checkpoint.write_text(
+            json.dumps({"profile": profile, "raw": raw}, allow_nan=False)
         )
+    result = evaluate.score(target, probe, raw)
+    check_outcome(result)
     size = 2048 if profile in ("native/default", "langchain/single") else 64
     if batches != [list(range(i, i + size)) for i in range(0, 2048, size)]:
         raise ValueError("Unexpected batch sizes or point order")
     return raw, result, size
 
 
-def trial(server, profile):
-    raw, result, size = capture(server, profile)
+def trial(server, profile, checkpoint=None):
+    raw, result, size = capture(server, profile, checkpoint)
     port = server.ports[6333]
     name = raw["collection"]
     info = request(port, "GET", f"/collections/{name}")
@@ -112,7 +121,7 @@ def trial(server, profile):
             or response["ids"] != [f"p{i}" for i, _ in rest["hits"]]
             or response["scores"] != [score for _, score in rest["hits"]]
         ):
-            raise ValueError(f"Writer and REST disagree on {key}")
+            raise ContractViolation("Writer and REST disagree", row)
     ann = row["queries"]["ann"]
     if (
         result["recall_at_k"] != ann["recall"]
@@ -160,8 +169,16 @@ def reindex(port, row, cycles):
     if config["hnsw_config"]["m"] != 16:
         raise ValueError("Expected the original HNSW configuration")
     initial = row["points"]
-    if point_digest(port, path) != initial:
-        raise ValueError("Scored points changed before reindexing")
+
+    def check_points(stage):
+        actual = point_digest(port, path)
+        if actual != initial:
+            raise ContractViolation(
+                "Stored points changed " + stage,
+                {"name": name, "before": initial, "after": actual},
+            )
+
+    check_points("before reindexing")
     states = []
     for _ in range(cycles):
         for m in (32, 16):
@@ -182,8 +199,7 @@ def reindex(port, row, cycles):
                 if time.monotonic() >= deadline:
                     raise TimeoutError("Could not verify a complete index rebuild")
                 time.sleep(0.1)
-            if point_digest(port, path) != initial:
-                raise ValueError("Stored points changed during reindexing")
+            check_points("during reindexing")
             expected = dict(config, hnsw_config=dict(config["hnsw_config"], m=m))
             if info["config"] != expected or info["payload_schema"]:
                 raise ValueError("Unexpected index configuration during rebuild")
@@ -227,26 +243,51 @@ def main():
     with handle_termination(), ExitStack() as stack:
         server = Sandbox("qdrant")
         stack.callback(server.close)
+        with (args.out / "owner.txt").open("x") as owner:
+            owner.write(server.name)
         server.start()
         if f":v{server.version}@" not in QDRANT.image:
             raise RuntimeError("Unexpected Qdrant version")
-        for i in range(args.rebuilds):
-            profiles = list(PROFILES)
-            rng.shuffle(profiles)
-            for profile in profiles:
-                row, raw = trial(server, profile)
-                (args.out / (row["name"] + ".json")).write_text(
-                    json.dumps(raw, allow_nan=False)
-                )
-                rows.append(row)
-            print("Completed rebuild", i + 1, flush=True)
-        verify_clients(server.ports[6333], rows, interpreters)
-        if args.reindex_cycles:
-            for row in rows:
-                if row["profile"] == "langchain/default":
-                    row["states"] = reindex(
-                        server.ports[6333], row, args.reindex_cycles
+        try:
+            for i in range(args.rebuilds):
+                profiles = list(PROFILES)
+                rng.shuffle(profiles)
+                for profile in profiles:
+                    checkpoint = args.out / "pending.json"
+                    row, raw = trial(server, profile, checkpoint)
+                    (args.out / (row["name"] + ".json")).write_text(
+                        json.dumps(raw, allow_nan=False)
                     )
+                    rows.append(row)
+                    checkpoint.unlink()
+                print("Completed rebuild", i + 1, flush=True)
+            verify_clients(server.ports[6333], rows, interpreters)
+            if args.reindex_cycles:
+                for row in rows:
+                    if row["profile"] == "langchain/default":
+                        row["states"] = reindex(
+                            server.ports[6333], row, args.reindex_cycles
+                        )
+        except ContractViolation as exc:
+            (args.out / "violation.json").write_text(
+                json.dumps(
+                    {
+                        "status": "failure",
+                        "violations": [str(exc)],
+                        "observation": exc.observation,
+                        "writer_sdk": sdk,
+                        "seed": args.seed,
+                        "completed": len(rows),
+                    },
+                    allow_nan=False,
+                )
+            )
+            return (
+                2
+                if isinstance(exc.observation, dict)
+                and exc.observation.get("interrupted")
+                else 1
+            )
     evidence = {
         "image": QDRANT.image,
         "writer_sdk": sdk,
@@ -259,4 +300,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -246,3 +246,28 @@ def test_distributed_ann_sample_reproduces_the_report():
             assert sum(map(matches, rows)) / 8 == stats["mean_recall"]
             assert sum(len(ids) < 2 for ids in rows) == stats["underfilled"]
             assert len(set(map(tuple, rows))) == stats["distinct_rankings"]
+
+
+def test_ann_foreign_sdk_identifier(ann):
+    hit = ann.logical_hit("foreign", 1.0)
+    with pytest.raises(ann.ContractViolation):
+        ann.measure([hit], 2, True)
+
+
+def test_ann_interrupted_violation(ann_paths):
+    scored = {
+        "status": "error",
+        "violations": ["before_storage", "exception"],
+        "stage": "exact_control",
+    }
+    with pytest.raises(ann_paths.ContractViolation) as caught:
+        ann_paths.check_outcome(scored)
+    assert caught.value.observation["interrupted"] and caught.value.observation[
+        "violations"
+    ] == ["before_storage"]
+
+
+def test_ann_invalid_hit_checked_before_next_client(ann):
+    with pytest.raises(ann.ContractViolation) as error:
+        ann.checked_read("fd_example", "native", [ann.logical_hit("unexpected", 1.0)])
+    assert error.value.observation["client"] == "native"

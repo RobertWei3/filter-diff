@@ -28,6 +28,23 @@ def condition(field, value=True):
     return {"must": [{"key": field, "match": {"value": value}}]}
 
 
+def logical_hit(point_id, score):
+    # Keep unknown IDs as explicit invalid observations for the trusted parent.
+    return [IDS.get(point_id, {"unknown_id": str(point_id)[:128]}), score]
+
+
+def checked_read(collection, client, hits):
+    """Validate one read before another client or collection can time out."""
+    try:
+        measure(hits, 2, True)
+    except ContractViolation as error:
+        raise ContractViolation(
+            "Invalid SDK hits",
+            {"collection": collection, "client": client, "hits": error.observation},
+        ) from error
+    return hits
+
+
 def sdk_queries(port, collections):
     """Executed by each pinned interpreter against the same loopback server."""
     from langchain_qdrant import QdrantVectorStore
@@ -62,6 +79,9 @@ def sdk_queries(port, collections):
                 limit=2,
                 search_params=params,
             ).points
+            native = checked_read(
+                name, "native", [logical_hit(p.id, p.score) for p in hits]
+            )
             store = QdrantVectorStore(
                 client,
                 name,
@@ -73,8 +93,12 @@ def sdk_queries(port, collections):
                 QUERY, filter=query_filter, k=2, search_params=params
             )
             results[name] = {
-                "native": [[IDS[p.id], p.score] for p in hits],
-                "langchain": [[IDS[d.metadata["_id"]], s] for d, s in docs],
+                "native": native,
+                "langchain": checked_read(
+                    name,
+                    "langchain",
+                    [logical_hit(d.metadata.get("_id"), s) for d, s in docs],
+                ),
             }
     return {
         "sdk": version("qdrant-client"),
@@ -101,6 +125,14 @@ def request(port, method, path, data=None):
         client.close()
 
 
+class ContractViolation(ValueError):
+    """Observed invalid hits or failed exact controls, independent of recall drift."""
+
+    def __init__(self, reason, observation):
+        super().__init__(reason)
+        self.observation = observation
+
+
 def measure(hits, k, filtered):
     # Independent of both SDK responses and the exact request.
     truth = list(
@@ -108,7 +140,8 @@ def measure(hits, k, filtered):
     )[:k]
     ids = [i for i, score in hits]
     if (
-        len(set(ids)) != len(ids)
+        any(type(i) is not int for i in ids)
+        or len(set(ids)) != len(ids)
         or len(ids) > k
         or ids != sorted(ids, reverse=True)
         or any(
@@ -120,7 +153,7 @@ def measure(hits, k, filtered):
             for i, score in hits
         )
     ):
-        raise ValueError(f"Bad IDs, scores or ranking: {hits}")
+        raise ContractViolation("Bad IDs, scores or ranking", hits)
     return {
         "hits": hits,
         "truth": truth,
@@ -203,11 +236,13 @@ def query(port, row, label, *, filtered=True, exact=False, k=2, ef=None, acorn=F
     if filtered is not None:
         body["filter"] = condition(row.get("field", "active"), filtered)
     answer = request(port, "POST", f"/collections/{row['name']}/points/query", body)
+    if any(p["id"] not in IDS for p in answer["points"]):
+        raise ContractViolation("Unknown point ID", answer["points"])
     hits = [[IDS[p["id"]], p["score"]] for p in answer["points"]]
     result = row["queries"][label] = measure(hits, k, filtered)
     result["request"] = body
     if exact and result["recall"] != 1:
-        raise ValueError(f"Exact control missed the oracle: {result}")
+        raise ContractViolation("Exact control missed the oracle", result)
 
 
 def suite(port, rows, rebuilds, interpreters):
@@ -256,6 +291,16 @@ def verify_clients(port, rows, interpreters):
         if run.returncode:
             raise RuntimeError(run.stderr[-1500:])
         result = decode(run.stdout)
+        if result.get("violation"):
+            item = result["violation"]
+            if (
+                result["sdk"] != sdk
+                or result["langchain"] != "1.1.0"
+                or item["collection"] not in names
+            ):
+                raise ValueError("Invalid client evidence")
+            checked_read(item["collection"], item["client"], item["hits"])
+            raise ValueError("Unconfirmed SDK violation")
         if (
             result["sdk"] != sdk
             or result["langchain"] != "1.1.0"
@@ -265,7 +310,18 @@ def verify_clients(port, rows, interpreters):
         for row in rows:
             readings = result["results"][row["name"]]
             for client in ("native", "langchain"):
-                measure(readings[client], 2, True)
+                try:
+                    measure(readings[client], 2, True)
+                except ContractViolation as error:
+                    raise ContractViolation(
+                        "Invalid SDK hits",
+                        {
+                            "collection": row["name"],
+                            "sdk": sdk,
+                            "client": client,
+                            "hits": error.observation,
+                        },
+                    ) from error
             row[sdk] = readings
     for row in rows:
         query(port, row, "after")
@@ -274,7 +330,7 @@ def verify_clients(port, rows, interpreters):
             raise ValueError(f"Unstable index: {row['name']}")
         for sdk in ("1.20.0", "1.21.0"):
             if row[sdk] != {"native": reference, "langchain": reference}:
-                raise ValueError(f"SDK disagreement: {sdk} {row['name']}")
+                raise ContractViolation(f"SDK disagreement: {sdk}", row)
 
 
 def main():
@@ -329,6 +385,14 @@ def main():
 
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--sdk":
-        print(json.dumps(sdk_queries(int(sys.argv[2]), json.load(sys.stdin))))
+        try:
+            data = sdk_queries(int(sys.argv[2]), json.load(sys.stdin))
+        except ContractViolation as error:
+            data = {
+                "sdk": version("qdrant-client"),
+                "langchain": version("langchain-qdrant"),
+                "violation": error.observation,
+            }
+        print(json.dumps(data, allow_nan=False))
     else:
         main()
