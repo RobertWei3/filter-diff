@@ -38,3 +38,4 @@ packages = ["src/filter_diff"]
 [tool.hatch.build.targets.wheel.force-include]
 "cases" = "filter_diff/catalog"
 "ci/review.txt" = "filter_diff/review/review.txt"
+"docs/repro/phase5-diagnostics.json" = "filter_diff/history/phase5-diagnostics.json"

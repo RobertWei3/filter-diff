@@ -5,6 +5,7 @@ import pytest
 
 from filter_diff.compat.evidence import decode, encode
 from filter_diff.history import engine
+from filter_diff.history.diagnosis import locate
 
 
 def test_direction():
@@ -56,6 +57,41 @@ def test_hosted(tmp_path):
         engine.install(tmp_path, runs)
 
 
+@pytest.mark.parametrize(
+    "stage",
+    [
+        "oracle",
+        "write",
+        "readback",
+        "translation",
+        "request",
+        "server",
+        "sdk",
+        "framework",
+        "score",
+    ],
+)
+def test_order(stage):
+    pairs = {
+        s: ([1], [1])
+        for s in (
+            "oracle",
+            "write",
+            "readback",
+            "translation",
+            "request",
+            "server",
+            "sdk",
+            "framework",
+            "score",
+        )
+    }
+    pairs[stage] = ([1], [])
+    got = locate(pairs, interrupted=True)
+    assert got["first"] == stage and got["incomplete"]
+    assert locate({"sdk": ([1], [])})["category"] == "unknown"
+
+
 def test_trace_rescore():
     from filter_diff.cases import load_suite
     from filter_diff.history.archive import validate_trace
@@ -102,6 +138,49 @@ def test_trace_rescore():
             validate_trace(dict(row, **delta), v)
 
 
+def test_missing_readback_and_runtime():
+    runs = engine.bundled()
+    a, b = "52264875763-base", "52264875763-head"
+    y = runs[b]["meta"]
+    y["actual"]["haystack/pgvector/docker"]["server_version"] = "unknown"
+    assert engine.compare(runs, a, b, "source")["exit_code"] == 2
+    got = locate(
+        {"write": (True, False), "framework": (["a"], [])},
+        required=["readback"],
+        interrupted=True,
+    )
+    assert (
+        got["incomplete"]
+        and got["first"] == "write"
+        and got["secondary"] == ["framework"]
+    )
+
+
+def test_mapping_before_conversion():
+    from filter_diff.history.diagnosis import explain
+
+    r = {
+        "target": "native/qdrant/local",
+        "operation": "scan",
+        "dataset": "core",
+        "case": "eq-string",
+        "decision": "regression",
+        "changed": True,
+        "trace": {
+            "sdk_ids": ["a"],
+            "sdk_completed": True,
+            "sdk_filters": [{"must": []}],
+        },
+        "head": {
+            "status": "failure",
+            "ids": [],
+            "violations": ["field_mapping", "result_conversion"],
+        },
+    }
+    result = explain(r, {})
+    assert result["first"] == "translation" and result["secondary"] == ["framework"]
+
+
 def test_same_count_replacement_and_coverage():
     runs = engine.bundled()
     a, b = "52264875763-base", "52264875763-head"
@@ -110,6 +189,42 @@ def test_same_count_replacement_and_coverage():
     one["key"][-1] = "replaced"
     result = engine.compare(runs, a, b, "source")
     assert result["exit_code"] == 2 and result["counts"]["incomplete"] == 2
+
+
+def test_projection_and_diagnoses():
+    from collections import Counter
+
+    from filter_diff.compat.report import UNSAFE
+    from filter_diff.history.diagnosis import diagnose
+
+    pair = engine.compare(
+        engine.bundled(), "52264875763-base", "52264875763-head", "source"
+    )
+    result = diagnose(pair)
+    assert Counter(r["category"] for r in result["diagnoses"]) == {
+        "unknown": 51,
+        "storage_change": 6,
+        "translation": 12,
+        "ann_variation": 2,
+    }
+    assert (
+        sum(
+            not v
+            for probe in result["controls"]["weaviate"]
+            for v in probe["outcomes"].values()
+        )
+        == 8
+    )
+    assert not UNSAFE.search(encode(result))
+    failures = {
+        tuple(r["key"]) for r in result["diagnoses"] if r["decision"] == "pre_existing"
+    }
+    assert len(failures) == 69
+    assert all(
+        r["related_probe"] is not None
+        for r in result["diagnoses"]
+        if r["key"][3] == "draft-or-empty" and "qdrant" in r["key"][0]
+    )
 
 
 def test_store_interruption(tmp_path, monkeypatch):
