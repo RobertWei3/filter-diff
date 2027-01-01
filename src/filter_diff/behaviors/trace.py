@@ -25,7 +25,10 @@ def sdk(expr):
             return None
         if "match" in expr and set(expr["match"]) != {"value"}:
             return None
-        if "range" in expr and set(expr["range"]) != {"gte", "lte"}:
+        if "range" in expr and (
+            set(expr["range"]) != {"gte", "lte"}
+            or not all(type(v) in (int,float) for v in expr["range"].values())
+        ):
             return None
         terms = list(sdk_operands([expr], ""))
         if len(terms) != 1:

@@ -79,7 +79,11 @@ def sdk_operands(leaves, prefix):
         field = leaf["key"].removeprefix(prefix)
         if "range" in leaf:
             bounds = leaf["range"]
-            if bounds.keys() == {"gte", "lte"} and bounds["gte"] == bounds["lte"]:
+            if (
+                bounds.keys() == {"gte", "lte"}
+                and all(type(v) in (int, float) for v in bounds.values())
+                and bounds["gte"] == bounds["lte"]
+            ):
                 yield field, "eq", bounds["gte"]
             else:
                 for op, value in bounds.items():

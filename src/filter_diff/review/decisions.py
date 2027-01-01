@@ -12,6 +12,7 @@ import yaml
 
 from filter_diff.behaviors import evaluate
 from filter_diff.behaviors import plan as behaviors
+from filter_diff.compare import _strict_equal
 from filter_diff.portability import OPERATIONS, PAGE, QUERY, REGISTRY, TOP_K, assess
 from filter_diff.review import mapped
 from filter_diff.review.plan import ALL, MATRIX
@@ -114,7 +115,7 @@ def legacy_rows(key, runs, datasets=None):
 
 
 def matrix_rows(data, config):
-    if (data["top_k"], data["query"], data["page_size"], data["distance"]) != (TOP_K, QUERY, PAGE, "dot"):
+    if not _strict_equal((data["top_k"], data["query"], data["page_size"], data["distance"]), (TOP_K, QUERY, PAGE, "dot")):
         raise ValueError("Incompatible vector configuration")
     for row in data["results"]:
         name, key = row["dataset"], row["target"]
@@ -128,7 +129,7 @@ def matrix_rows(data, config):
             row["status"] != "error" and enabled == (row["status"] == "inapplicable")
         ):
             raise ValueError("Inconsistent capability and operation status")
-        if row["status"] not in ("error", "inapplicable") and not fixture["exact"]:
+        if row["status"] not in ("error", "inapplicable") and fixture["exact"] is not True:
             raise ValueError("Exact retrieval configuration changed")
         yield row, info
 
@@ -213,6 +214,14 @@ def normalize(row, info, case, dataset):
     return outcome
 
 
+def check_calls(operation, raw):
+    """Only completed calls can certify coverage. Interrupted traces are scored separately."""
+    if raw.get("sdk_completed") is True:
+        count=1 if operation=="vector" else max(1,(len(raw["sdk_ids"])+PAGE-1)//PAGE)
+        if len(raw["parameters"])!=count or len(raw["sdk_filters"])!=count:
+            raise ValueError("Incomplete or repeated behavior calls")
+
+
 def validate(data, config, datasets, sha):
     if data["identity"] != dict(config, sha=sha):
         raise ValueError("Stale baseline or incompatible configuration")
@@ -246,6 +255,11 @@ def validate(data, config, datasets, sha):
             plans = list(behaviors.probes(target, behaviors.SUITES, 1, config["behaviors"]))
             outcomes = evaluate.evaluate(target, plans, data["behaviors"][target])
             for spec in plans:
+                if not spec.reason and spec.request["action"] in ("scan","vector"):
+                    raw=data["behaviors"][target][spec.key]
+                    check_calls(spec.request["action"],raw)
+                    if "exact_control" in raw:
+                        check_calls("vector",raw["exact_control"])
                 results[target, spec.suite, "behaviors", spec.case] = outcomes[spec.key]
     return results
 
