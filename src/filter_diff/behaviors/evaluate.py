@@ -10,6 +10,7 @@ from itertools import pairwise
 from filter_diff.behaviors import trace
 from filter_diff.behaviors.plan import PATCH, REPLACEMENT
 from filter_diff.compare import _strict_equal
+from filter_diff.compat.evidence import digest
 from filter_diff.portability import QUERY, TOP_K, assess
 
 HAYSTACK_NAMESPACE = uuid.UUID("3896d314-1e95-4a3a-b45a-945f9f0b541d")
@@ -337,7 +338,9 @@ def query_result(target, spec, raw, problems, approximate):
         raise ValueError("Invalid IDs")
     if raw["sdk_completed"] is not True:
         raise ValueError("Incomplete SDK trace")
-    if not trace.matches(target, spec.request, raw):
+    translated = trace.translated(target, spec.request, raw["condition"])
+    selector_matches = trace.sdk_matches(target, spec.request, raw["sdk_filters"])
+    if not translated or not selector_matches:
         problems.append("filter_translation")
     vector = action == "vector"
     calls = raw["parameters"]
@@ -350,6 +353,33 @@ def query_result(target, spec, raw, problems, approximate):
     exact = not approximate
     vectors = spec.request["vectors"]
     row = {"ids": ids, "expected_ids": sorted(spec.matches), "operation": action}
+    if {"request_count", "request_parameters", "filter_translation"}.intersection(
+        problems
+    ):
+        # Bind typed evidence without disclosing random resource names or raw requests.
+        normalized = [
+            {
+                k: (v == raw["collection"] if k == "collection" else v)
+                for k, v in call.items()
+            }
+            for call in calls
+        ]
+        row["request_evidence"] = {
+            "translated": translated,
+            "selector_matches": selector_matches,
+            "condition": digest(raw["condition"]),
+            "selectors": digest(raw["sdk_filters"]),
+            "calls": len(calls),
+            "parameters": digest(normalized),
+            "mismatches": sorted(
+                {
+                    k
+                    for call in calls
+                    for k in wanted
+                    if k not in call or not _strict_equal(call[k], wanted[k])
+                }
+            ),
+        }
     assess(row, vectors, exact)
     problems.extend(row.pop("violations"))
     row.pop("status")

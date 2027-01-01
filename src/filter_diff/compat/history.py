@@ -137,7 +137,11 @@ def behaviors(d):
                 else row["controls"]
             )
             ob = tests[spec.case]["observation"]
-            return dict(evaluate.score(target, spec, ob), input=request, observation=ob)
+            outcome = evaluate.score(target, spec, ob)
+            # Phase 4 stored the entire observation, before derived request digests existed.
+            # Keep every original field in the byte comparison below.
+            outcome.pop("request_evidence", None)
+            return dict(outcome, input=request, observation=ob)
 
         score = mutation.run(target, observe)
         totals.update(score["counts"])
