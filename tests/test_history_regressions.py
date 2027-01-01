@@ -1,5 +1,62 @@
 """Adversarial evidence checks independent of private bundles and SDKs."""
+from copy import deepcopy
+
 import pytest
+
+from filter_diff.cases import load_suite
+from filter_diff.history import archive
+from filter_diff.review import observations
+
+TARGET = "native/qdrant/local"
+
+
+def test_nested_negation():
+    term = {"key": "tag", "match": {"value": "x"}}
+    selector = {"must": [{"must": [term]}]}
+    row = {
+        "target": TARGET,
+        "case": "and",
+        "dataset": "core",
+        "operation": "scan",
+        "filter": {
+            "op": "AND",
+            "conditions": [{"field": "tag", "op": "==", "value": "x"}],
+        },
+        "expected_ids": ["a"],
+        "framework_filter": selector,
+        "sdk_filters": [selector],
+        "sdk_filter": selector,
+        "sdk_ids": ["a"],
+        "sdk_metadata": {"a": {"tag": "x"}},
+        "calls": 1,
+        "sdk_completed": True,
+        "ids": ["a"],
+        "stage": "result",
+        "missing_ids": [],
+        "extra_ids": [],
+        "violations": [],
+        "status": "pass",
+    }
+    vectors = observations.inputs(load_suite("core")["core"])["vectors"]
+    archive.validate_trace(row, vectors)
+    altered = deepcopy(row)
+    altered["sdk_filter"]["must"][0] = {"must_not": [term]}
+    with pytest.raises(ValueError):
+        archive.validate_trace(altered, vectors)
+
+
+@pytest.mark.parametrize(
+    ("value", "bounds"), [(1, [1, True]), ("x", ["x", "x"]), (True, [1.0, 1.0])]
+)
+def test_ranges_are_numeric_not_bool_or_string(value, bounds):
+    from filter_diff.behaviors import trace
+
+    term = {"key": "n", "range": {"gte": bounds[0], "lte": bounds[1]}}
+    with pytest.raises(ValueError):
+        archive.check_selector(
+            {"field": "n", "op": "==", "value": value}, {"must": [term]}, ""
+        )
+    assert trace.sdk(term) != ("n", "eq", value) or type(value) is bool
 
 
 @pytest.mark.parametrize(
