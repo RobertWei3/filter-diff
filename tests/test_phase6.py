@@ -39,3 +39,22 @@ def test_frozen_sample():
     assert result["default"]["short"] == 8
     assert result["restored"]["distribution"] == {"0.0": 17, "0.5": 31}
     assert result["acorn_misses"] == [43]
+
+
+def test_bounded_cleanup(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    from unittest.mock import Mock
+
+    from scripts import phase6_ann
+
+    name = "filter-diff-qdrant-" + "a" * 32
+    (tmp_path / "owner.txt").write_text(name)
+    calls = Mock()
+    monkeypatch.setattr(phase6_ann.Sandbox, "close", lambda self: calls(self.name))
+    monkeypatch.setattr(phase6_ann, "docker", lambda *args: "")
+    with pytest.raises(subprocess.TimeoutExpired):
+        phase6_ann.bounded(
+            [sys.executable, "-c", "import time; time.sleep(3)"], tmp_path, 0.05
+        )
+    calls.assert_called_once_with(name)

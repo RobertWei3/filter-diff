@@ -164,6 +164,21 @@ def test_candidate_replay_binds_tree(tmp_path):
         verify_snapshot(a, b)
 
 
+def test_ann_incomplete_is_not_a_contract_failure(tmp_path):
+    import subprocess
+    import sys
+
+    from scripts import phase6_ann as ann
+
+    with pytest.raises(subprocess.CalledProcessError):
+        ann.bounded([sys.executable, "-c", "raise SystemExit(1)"], tmp_path)
+    (tmp_path / "violation.json").write_text(
+        '{"status":"failure","violations":["wrong_ids"]}'
+    )
+    with pytest.raises(ann.ContractFailure):
+        ann.bounded([sys.executable, "-c", "raise SystemExit(1)"], tmp_path)
+
+
 @pytest.mark.parametrize(
     ("fault", "expected"),
     [
