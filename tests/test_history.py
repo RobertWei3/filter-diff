@@ -156,6 +156,24 @@ def test_missing_readback_and_runtime():
     )
 
 
+def test_fixture_tamper(monkeypatch):
+    from filter_diff.compat import capture
+    from filter_diff.history import experiments
+
+    monkeypatch.setattr(capture, "environment", lambda _: None)
+    monkeypatch.setattr(experiments, "replay", lambda *_: True)
+    with pytest.raises(ValueError):
+        experiments.repeat(
+            {
+                "schema": experiments.SCHEMA,
+                "kind": "storage",
+                "documents": {"a": {"tag": "x"}, "e": {"nested": {"k": 1}}},
+                "operation": "bogus",
+                "control": False,
+            }
+        )
+
+
 def test_interrupted_record_survives():
     from filter_diff.cases import load_suite
     from filter_diff.history.partial import violations

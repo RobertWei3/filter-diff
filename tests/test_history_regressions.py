@@ -143,6 +143,17 @@ def test_nested_negation():
         archive.validate_trace(altered, vectors)
 
 
+def test_reduction_rejects_wrong_witness():
+    from filter_diff.history.experiments import verify_witness
+
+    with pytest.raises(ValueError):
+        verify_witness(
+            "semantic",
+            {"head": {"status": "failure", "stage": "query", "error_type": "Error"}},
+            {"stage": "result"},
+        )
+
+
 @pytest.mark.parametrize(
     ("value", "bounds"), [(1, [1, True]), ("x", ["x", "x"]), (True, [1.0, 1.0])]
 )
