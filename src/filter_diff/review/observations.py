@@ -177,21 +177,19 @@ def query(row, observation, cls, vectors):
     portability.check_conversion(row, row["filter"], cls.prefix)
 
 
-def matrix_target(matrix, key, dataset, name, record, server, versions):
-    parts = tuple(key.split("/"))
-    cls = portability.REGISTRY[parts]
-    fields(record, ("queries", "points", "collection"))
-    source = matrix["datasets"][name]
-    vectors = source["vectors"]
-    fields(record["points"], vectors)
-    fixture = source["fixtures"][key] = {
-        "exact": cls.exact,
-        "points": record["points"],
-        "collection": record["collection"],
-        "storage_changes": {},
-    }
+def point_changes(key, dataset, points, vectors, *, partial=False):
+    """Score observed storage independently of subsequent query completion."""
+    cls = portability.REGISTRY[tuple(key.split("/"))]
+    differences = {}
+    if not partial:
+        fields(points, vectors)
+    else:
+        if not isinstance(points, dict) or not points.keys() <= vectors.keys():
+            raise ValueError("Unexpected point set")
     for doc in dataset.documents:
-        point = record["points"][doc.id]
+        if partial and doc.id not in points:
+            continue
+        point = points[doc.id]
         fields(point, ("point_id", "payload", "vector"))
         meta = point["payload"].get(cls.prefix[:-1]) if cls.prefix else point["payload"]
         changes = meta_changes(doc.meta, meta) if isinstance(meta, dict) else {"*": "Missing metadata"}
@@ -201,7 +199,22 @@ def matrix_target(matrix, key, dataset, name, record, server, versions):
         if not _strict_equal(point["vector"], vectors[doc.id]):
             changes["$vector"] = f"{vectors[doc.id]!r} -> {point['vector']!r}"
         if changes:
-            fixture["storage_changes"][doc.id] = changes
+            differences[doc.id] = changes
+    return differences
+
+
+def matrix_target(matrix, key, dataset, name, record, server, versions):
+    parts = tuple(key.split("/"))
+    cls = portability.REGISTRY[parts]
+    fields(record, ("queries", "points", "collection"))
+    source = matrix["datasets"][name]
+    vectors = source["vectors"]
+    source["fixtures"][key] = {
+        "exact": cls.exact,
+        "points": record["points"],
+        "collection": record["collection"],
+        "storage_changes": point_changes(key, dataset, record["points"], vectors),
+    }
     queries = record["queries"]
     if not isinstance(queries, dict) or set(queries) not in ({"vector"}, {"scan", "vector"}):
         raise ValueError("Missing operation evidence")
