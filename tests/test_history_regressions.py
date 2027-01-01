@@ -154,6 +154,16 @@ def test_reduction_rejects_wrong_witness():
         )
 
 
+def test_candidate_replay_binds_tree(tmp_path):
+    from scripts.phase6_candidate import verify_snapshot
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.write_bytes(b"{}")
+    b.write_bytes(b'{"tree":"other"}')
+    with pytest.raises(ValueError):
+        verify_snapshot(a, b)
+
+
 @pytest.mark.parametrize(
     ("fault", "expected"),
     [

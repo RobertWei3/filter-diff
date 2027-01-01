@@ -318,6 +318,52 @@ def test_mapping_before_conversion():
     assert result["first"] == "translation" and result["secondary"] == ["framework"]
 
 
+def test_signal_and_receipt_boundary(tmp_path, monkeypatch):
+    import signal
+    from pathlib import Path
+
+    from filter_diff.cli import main
+    from filter_diff.history.partial import check
+    from filter_diff.review import command, plan
+    from scripts import phase6_candidate as launch
+
+    monkeypatch.chdir(Path(launch.__file__).resolve().parents[1])
+    monkeypatch.setattr(launch, "snapshot", lambda out: (out / "repo", "b" * 40))
+    monkeypatch.setattr(plan, "resolve", lambda repo, ref: ref)
+    monkeypatch.setattr(plan, "changed", lambda *args: ["tests/test_history.py"])
+    monkeypatch.setattr(plan, "git", lambda *args: b"tree\n")
+
+    def interrupt(args, data, dest, *_):
+        data["config"] = {"dependencies": {}}
+        frame = {"identity": dict(data["config"], sha=data["base"]), "legacy": {}}
+        (dest / "base-partial.json").write_bytes(encode(frame))
+        signal.raise_signal(signal.SIGTERM)
+
+    monkeypatch.setattr(command, "run_pair", interrupt)
+    root = tmp_path / "run"
+    with pytest.raises(SystemExit) as exc:
+        launch.execute(root, tmp_path)
+    assert exc.value.code == 143
+    receipt = root / "full.partial.json"
+    assert "base-partial.json" in check(root / "full", receipt)["members"]
+    assert (
+        main(
+            [
+                "history",
+                "import",
+                "--from",
+                str(root / "full"),
+                "--receipt",
+                str(receipt),
+                "--store",
+                str(root),
+            ]
+        )
+        == 2
+    )
+    assert not list(root.glob("local-*"))
+
+
 def test_same_count_replacement_and_coverage():
     runs = engine.bundled()
     a, b = "52264875763-base", "52264875763-head"
