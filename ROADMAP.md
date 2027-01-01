@@ -2,7 +2,7 @@
 
 Build a tool that can reproduce a storage bug locally, explain which operation changed, and check the same behavior on a pull request. Start with Haystack metadata filters. Expand to other frameworks only where the operation and its expected result can be defined precisely.
 
-**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phase 2 implementation and verification complete. See the [six-path results](docs/PHASE2_RESULTS.md) and [comparison guide](docs/PHASE2.md). Phase 3 local exit tests complete. See the [review guide](docs/PHASE3.md) and [measured evidence](docs/PHASE3_RESULTS.md). The first manual GitHub Actions run flagged six incomplete cases. Local validation of the split workflows now covers all 792 cells with zero incomplete cases. Phase 4 local exit tests are documented in the [behavior guide](docs/PHASE4.md) and [measured results](docs/PHASE4_RESULTS.md). Phase 5 local exit tests are complete. The site remains unpublished and managed File Search remains untested. See [the compatibility guide](docs/PHASE5.md) and [exit evidence](docs/PHASE5_RESULTS.md). A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
+**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phase 2 implementation and verification complete. See the [six-path results](docs/PHASE2_RESULTS.md) and [comparison guide](docs/PHASE2.md). Phase 3 local exit tests complete. See the [review guide](docs/PHASE3.md) and [measured evidence](docs/PHASE3_RESULTS.md). The first manual GitHub Actions run flagged six incomplete cases. Local validation of the split workflows now covers all 792 cells with zero incomplete cases. Phase 4 local exit tests are documented in the [behavior guide](docs/PHASE4.md) and [measured results](docs/PHASE4_RESULTS.md). Phase 5 local exit tests are complete. The site remains unpublished and managed File Search remains untested. See [the compatibility guide](docs/PHASE5.md) and [exit evidence](docs/PHASE5_RESULTS.md). Phase 6 local exit tests are complete. See the [final review](docs/PHASE6_RESULTS.md#final-acceptance). A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
 
 | Phase | User-visible outcome | Evidence required to close |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ Build a tool that can reproduce a storage bug locally, explain which operation c
 | 3. Review PRs | Identify regressions in a proposed change | A clean PR passes, a broken PR fails and an incomplete run cannot pass |
 | 4. Test more behaviors | Detect inconsistent operations and weak tests | Independent invariants, minimized examples and a mutation report |
 | 5. Extend coverage | Find the tested capabilities of a particular stack | Versioned, reproducible compatibility matrix with links to evidence |
+| 6. Diagnose failures | Compare verified runs and replay reduced failures | Four historical pairs, two live matrices, controlled ANN and release experiments, isolation and cleanup |
 
 ## Design decisions shared by all phases
 
@@ -139,3 +140,35 @@ Start with count versus matched IDs. Add updates and deletions only on resources
 5. **Build a static compatibility report.** Generate a browsable matrix from versioned JSON. Each cell links to the case definition, result, package versions, reproduction steps and related issue or fix. Show passed, failed, unsupported, incomplete and untested counts separately. Display coverage alongside pass rate and compare only equivalent suites.
 
 **Exit tests** — Generate the report locally from archived results without contacting a live store. Demonstrate a shared vector-store case, an isolated memory case, an unsupported operation and a version transition. Trace each displayed result back to its input and run. Ensure skipped checks cannot inflate the pass rate. Verify that reports contain no secrets or personal data. Publishing the site and enabling paid providers are separate deployment decisions.
+
+## Phase 6 — Automated failure diagnosis and continuous regression analysis
+
+**Complete locally.** Identify the first evidenced divergence, compare directional
+runs without merging cases by fingerprint and provide independent replay.
+
+### Exit tests
+
+- 6A. Rebuild the trusted plan and audit both hosted pairs per generation.
+  Match 69 keys across 5,264 paired observations, retaining ranking changes.
+  Reject identity conflicts, damaged archives, missing coverage and drift.
+- 6B. Explain each failure or explicitly bound the unknown. Verify ordered
+  fault injections and independent Chroma, Weaviate and Qdrant probes.
+- 6C. Shrink and twice replay a semantic and a storage failure with controls.
+- 6D. Recompute the frozen ANN groups. Run at least 30 fresh default
+  LangChain builds with paired clients and independent exact controls.
+  Separate statistical warnings from hard violations.
+- 6E. Verify five integration releases, two SDK controls and nonmonotone
+  samples. Report only observed boundaries.
+- 6F. Check offline wheel, privacy, compatibility, isolation and cleanup.
+  Re-run full and SDK matrices on the actual candidate with 64 seeds.
+  Complete two rounds of independent correctness and engineering reviews
+  with regression evidence after changes.
+
+Deferred (P2) — standalone dashboard and further ecosystem expansion.
+
+**Acceptance evidence** — The [final review](docs/PHASE6_RESULTS.md#final-acceptance)
+covers the Full and SDK comparisons on candidate tree `cadc515f`. Both retained
+69 known failures across 1,316 decisions and introduced no blocking regression.
+The dependency and scoring advisories were reviewed. The lower ANN recall
+remains a recorded observation. The live isolation, timeout, interruption
+and resource checks are complete. No release or baseline was promoted.

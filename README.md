@@ -1,6 +1,6 @@
 # filter-diff
 
-Compare metadata filters across Haystack stores with `filter-diff run`. Add `--check` to enforce explicit expected IDs and write JUnit results alongside Markdown and JSON. See the [five-phase roadmap and historical replay instructions](ROADMAP.md).
+Compare metadata filters across Haystack stores with `filter-diff run`. Add `--check` to enforce explicit expected IDs and write JUnit results alongside Markdown and JSON. See the [roadmap and historical replay instructions](ROADMAP.md).
 
 Run `filter-diff run --suite all --check --targets haystack/faiss` for the original catalog and all 20 migrated kit tests. The default target selection stays local. See the [setup and pytest guide](docs/PHASE1.md), [case inventory](docs/CASE_INVENTORY.md) and [seven-store results](docs/PHASE1_RESULTS.md).
 
@@ -195,3 +195,16 @@ source .venv/bin/activate
 pip install -e ".[all]"
 OMP_NUM_THREADS=1 python invertigation/<script>.py
 ```
+
+## Trace regressions offline
+
+The [Phase 6 guide](docs/PHASE6.md) distinguishes an observation, a
+contract violation, a change and a supported diagnosis. Run the public
+ledger with only the base wheel. The hosted archive retains known failures.
+
+```bash
+filter-diff history import --from bundled --store report/history
+filter-diff history reconcile --store report/history --out report/reconciled
+```
+
+See [Phase 6 acceptance and known limitations](docs/PHASE6_RESULTS.md#final-acceptance).
