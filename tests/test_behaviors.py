@@ -1242,3 +1242,53 @@ def test_interrupted_vector_validates_returned_ids_and_rank():
     broken = evaluate.score(NATIVE, spec, dict(error, sdk_ids=["c", "d"]))
     assert "ranking_or_count" in broken["partial_query"]["invalid_vector"]["violations"]
     assert decisions.classify(base, broken) in decisions.BLOCK
+
+
+def test_wrong_requests_remain_distinct_and_random_collection_is_ignored():
+    from filter_diff.history.diagnosis import explain
+    from filter_diff.history.local import projection
+
+    spec = probe("retrieval", "runtime")
+
+    def result(**kwargs):
+        raw = record(spec, "dc")
+        raw["parameters"][0].update(kwargs)
+        return evaluate.score(NATIVE, spec, raw)
+
+    a, b = result(limit=1), result(exact=False)
+    assert a == result(limit=1)
+    assert decisions.classify(a, b) == decisions.classify(b, a) == "changed_failure"
+    raw = record(spec, "dc")
+    raw["sdk_filters"] = deepcopy(raw["sdk_filters"])
+    raw["sdk_filters"][0]["must"][0]["match"]["value"] = False
+    row = {
+        "target": NATIVE,
+        "operation": "retrieval",
+        "case": "runtime",
+        "dataset": "behaviors",
+        "trace": None,
+        "changed": True,
+        "decision": "regression",
+        "head": projection(evaluate.score(NATIVE, spec, raw)),
+    }
+    assert explain(row, {})["first"] == "request"
+
+
+def test_checkpoint_keeps_snapshot_when_request_malformed():
+    from filter_diff.history.partial import flushed
+
+    spec = probe("retrieval", "runtime")
+    raw = deepcopy(record(spec, "dc"))
+    raw["before"][0]["vector"][0] = 999
+    raw["parameters"][0]["limit"] = 1
+    raw.update(
+        stage="vector",
+        error_type="TimeoutError",
+        error_message="timeout",
+        sdk_completed=False,
+        sdk_ids=[],
+    )
+    del raw["ids"], raw["scores"]
+    bad = []
+    findings = list(flushed(NATIVE, {"behaviors": {spec.key: raw}}, {}, bad))
+    assert bad and "before_storage" in findings[0][1]["violations"]

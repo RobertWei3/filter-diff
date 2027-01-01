@@ -156,6 +156,48 @@ def test_missing_readback_and_runtime():
     )
 
 
+def test_interrupted_record_survives():
+    from filter_diff.cases import load_suite
+    from filter_diff.history.partial import violations
+    from filter_diff.review import isolation
+
+    ds = load_suite("core")["core"]
+    record = {
+        "stored": {d.id: dict(d.meta) for d in ds.documents},
+        "rejected": {},
+        "queries": [],
+    }
+    del record["stored"]["e"]["nested"]
+    for case in ds.cases:
+        ids = sorted(case.expected_ids or [])
+        record["queries"].append(
+            {
+                "ids": [] if case.id == "eq-string" else ids,
+                "error_type": None,
+                "error_message": None,
+                "explicit_error": False,
+                "stage": "query",
+            }
+        )
+    pins = dict(
+        line.split("==") for line in isolation.lockfile().read_text().splitlines()
+    )
+    t = "haystack/chroma/local"
+    for state in ("pending", "interrupted"):
+        frame = {
+            "identity": {"dependencies": pins},
+            "legacy": {},
+            state: {"target": t, "records": {"core": record}},
+        }
+        keys = [key for key, v in violations(frame)]
+        assert (t, "storage", "core", "read-back") in keys and (
+            t,
+            "scan",
+            "core",
+            "eq-string",
+        ) in keys
+
+
 def test_mapping_before_conversion():
     from filter_diff.history.diagnosis import explain
 

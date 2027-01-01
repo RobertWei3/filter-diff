@@ -3,9 +3,10 @@ from copy import deepcopy
 
 import pytest
 
+from filter_diff.behaviors import evaluate, plan
 from filter_diff.cases import load_suite
 from filter_diff.compat.evidence import digest
-from filter_diff.history import archive, engine, local
+from filter_diff.history import archive, engine, local, partial
 from filter_diff.history.diagnosis import explain
 from filter_diff.review import observations
 
@@ -62,6 +63,49 @@ def test_exact_cause(error):
         "request_mismatch" if error == "request_parameters" else "unknown"
     )
     assert error in actual["observation"]["exact_control"]["violations"]
+
+
+def test_storage_records_and_interrupt():
+    data = load_suite("core")
+    ds = data["core"]
+    points = {
+        d.id: {
+            "point_id": evaluate.expected_point_id(TARGET, d.id),
+            "vector": [float(i + 1), 1.0, 0.0, 0.0],
+            "payload": d.meta,
+        }
+        for i, d in enumerate(ds.documents)
+    }
+    points["a"]["vector"][0] = 9.0
+    points["b"]["point_id"] = "other"
+    frame = {
+        "matrix": {"datasets": {"core": {"fixtures": {TARGET: {"points": points}}}}}
+    }
+    key = (TARGET, "storage", "core", "read-back")
+    result = local.readback(frame, key, ds)
+    assert "$vector" in result["changes"]["a"] and "$point_id" in result["changes"]["b"]
+    assert list(
+        partial.flushed(TARGET, {"core": {"points": points, "queries": {}}}, data)
+    ) == [(key, result)]
+
+
+def test_partial_behavior_retains_confirmed_storage(monkeypatch):
+    spec = next(
+        s
+        for s in plan.probes(TARGET, plan.SUITES, 1, 64)
+        if s.key == "retrieval/runtime"
+    )
+    monkeypatch.setattr(
+        evaluate,
+        "score",
+        lambda *_: {
+            "status": "error",
+            "violations": ["before_storage", "exception"],
+            "before": [{"path": ["b", "team"]}],
+        },
+    )
+    [(key, value)] = partial.flushed(TARGET, {"behaviors": {spec.key: {}}}, {})
+    assert key[-1] == "runtime" and value["violations"] == ["before_storage"]
 
 
 def test_nested_negation():
@@ -158,6 +202,30 @@ def test_postimage_explanation(stage, boundary):
     assert explain(row, {})["first"] == boundary
 
 
+def test_invalid_sibling_partial(tmp_path):
+    from filter_diff.compat.evidence import encode
+
+    ds = load_suite("core")["core"]
+    record = {
+        "stored": {d.id: dict(d.meta) for d in ds.documents},
+        "queries": [],
+        "rejected": {},
+    }
+    del record["stored"]["e"]["nested"]
+    frame = {
+        "identity": {"sha": "head"},
+        "legacy": {},
+        "matrix": {"results": [{}]},
+        "interrupted": {"target": "haystack/chroma/local", "records": {"core": record}},
+    }
+    (tmp_path / "head-partial.json").write_bytes(encode(frame))
+    (tmp_path / "results.json").write_bytes(
+        encode({"base": "base", "head": "head", "config": {}, "exit_code": 2})
+    )
+    receipt = partial.salvage(tmp_path)
+    assert receipt["invalid"] and receipt["confirmed"][0]["key"][1] == "storage"
+
+
 def test_cross_run_readback_only_expands_for_failures():
     runs = engine.bundled()
     a, b = "52264875763-base", "52264875763-head"
@@ -172,6 +240,25 @@ def test_cross_run_readback_only_expands_for_failures():
     assert engine.compare(runs, b, a, "source")["counts"]["fixed"] == 1
     del runs[a]["readbacks"]
     assert engine.compare(runs, a, b, "source")["exit_code"] == 2
+
+
+@pytest.mark.parametrize("corrupt_first", [True, False])
+def test_bad_point_does_not_erase_another_point(corrupt_first):
+    datasets = load_suite("core")
+    a, b = ("a", "b") if corrupt_first else ("b", "a")
+    points = {
+        a: {},
+        b: {
+            "point_id": evaluate.expected_point_id(TARGET, b),
+            "payload": {},
+            "vector": [999.0, 1.0, 0.0, 0.0],
+        },
+    }
+    invalid = []
+    found = list(
+        partial.flushed(TARGET, {"core": {"points": points}}, datasets, invalid)
+    )
+    assert invalid and "$vector" in found[0][1]["changes"][b]
 
 
 @pytest.mark.parametrize(
