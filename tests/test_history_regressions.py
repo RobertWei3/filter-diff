@@ -4,7 +4,8 @@ from copy import deepcopy
 import pytest
 
 from filter_diff.cases import load_suite
-from filter_diff.history import archive
+from filter_diff.compat.evidence import digest
+from filter_diff.history import archive, engine
 from filter_diff.review import observations
 
 TARGET = "native/qdrant/local"
@@ -75,6 +76,22 @@ def test_reject_weak_numeric_equivalence(change):
     }
     with pytest.raises(ValueError):
         list(decisions.matrix_rows(data | change, {}))
+
+
+def test_cross_run_readback_only_expands_for_failures():
+    runs = engine.bundled()
+    a, b = "52264875763-base", "52264875763-head"
+    key = [TARGET, "storage", "core", "read-back"]
+    intact = {"status": "pass", "changes": {}, "verified_readback": True}
+    stored = {"key": key, "input": "core", "actual": intact, "output": digest(intact)}
+    runs[a]["readbacks"] = [stored]
+    assert len(engine.compare(runs, a, b, "source")["results"]) == 1316
+    failure = {"status": "failure", "changes": {"a": {"$vector": "changed"}}}
+    runs[b]["cells"].append(dict(stored, actual=failure, output=digest(failure)))
+    assert engine.compare(runs, a, b, "source")["counts"]["regression"] == 1
+    assert engine.compare(runs, b, a, "source")["counts"]["fixed"] == 1
+    del runs[a]["readbacks"]
+    assert engine.compare(runs, a, b, "source")["exit_code"] == 2
 
 
 @pytest.mark.parametrize(

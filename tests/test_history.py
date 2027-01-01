@@ -1,6 +1,59 @@
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 
 import pytest
+
+from filter_diff.compat.evidence import decode, encode
+from filter_diff.history import engine
+
+
+def test_direction():
+    bad = {"status": "failure", "extra_ids": ["x"]}
+    worse = {"status": "failure", "extra_ids": ["x", "y"]}
+    good = {"status": "pass"}
+    key = ("haystack/chroma/local", "scan", "core", "eq-string")
+    assert engine.change(key, bad, worse) == "worsened"
+    assert engine.change(key, worse, bad) == "changed_failure"
+    assert engine.change(key, bad, good) == "fixed"
+    assert engine.change(key, good, bad) == "regression"
+    assert engine.change(key, bad, None) == "incomplete"
+    assert engine.change(key, bad, {"status": "inapplicable"}) == "capability_lost"
+    assert (
+        engine.change((key[0], "storage", "core", "read-back"), bad, good)
+        == "incomplete"
+    )
+
+
+def test_hosted(tmp_path):
+    runs = engine.bundled()
+    report = engine.reconcile(runs)
+    assert len(report["ledger"]) == 69
+    assert len(report["differences"]) == 11
+    assert len({r["fingerprint"] for r in report["ledger"]}) == 50
+    a, b = "52266425938-base", "52266425938-head"
+    with pytest.raises(ValueError, match=a):
+        engine.select(runs, "9297250")
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(lambda _: engine.install(tmp_path, runs), range(2)))
+    pair = engine.compare(engine.load(tmp_path), a, b, "sdk")
+    assert pair["exit_code"] == 3
+    assert pair["counts"] == {
+        "unchanged": 1131,
+        "inapplicable": 116,
+        "pre_existing": 69,
+    }
+    altered = deepcopy(pair)
+    altered["results"].pop()
+    with pytest.raises(ValueError):
+        engine.verify(altered)
+    file = tmp_path / (b + ".json")
+    changed = decode(file.read_bytes())
+    changed["cells"][0]["input"] = "0" * 64
+    file.write_bytes(encode(changed))
+    with pytest.raises(ValueError):
+        engine.load(tmp_path)
+    with pytest.raises(ValueError):
+        engine.install(tmp_path, runs)
 
 
 def test_trace_rescore():
@@ -47,3 +100,32 @@ def test_trace_rescore():
     ):
         with pytest.raises((ValueError, KeyError)):
             validate_trace(dict(row, **delta), v)
+
+
+def test_same_count_replacement_and_coverage():
+    runs = engine.bundled()
+    a, b = "52264875763-base", "52264875763-head"
+    old = runs[b]["cells"]
+    one = next(c for c in old if c["actual"]["status"] == "failure")
+    one["key"][-1] = "replaced"
+    result = engine.compare(runs, a, b, "source")
+    assert result["exit_code"] == 2 and result["counts"]["incomplete"] == 2
+
+
+def test_store_interruption(tmp_path, monkeypatch):
+    runs = engine.bundled()
+    first = next(iter(runs))
+    with monkeypatch.context() as patch:
+
+        def stop(*args):
+            raise KeyboardInterrupt
+
+        patch.setattr(engine.os, "link", stop)
+        with pytest.raises(KeyboardInterrupt):
+            engine.install(tmp_path, runs)
+    assert not list(tmp_path.iterdir())
+    engine.install(tmp_path, {first: runs[first]})
+    with pytest.raises(ValueError, match="paired"):
+        engine.load(tmp_path)
+    engine.install(tmp_path, runs)
+    assert set(engine.load(tmp_path)) == set(runs)
