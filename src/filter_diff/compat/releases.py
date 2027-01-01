@@ -1,5 +1,6 @@
 """One-axis release controls, with separate negative and positive fixtures."""
 
+import itertools
 from dataclasses import replace
 
 from filter_diff.behaviors.operations import parameters
@@ -150,6 +151,7 @@ def boundaries(axis, events):
     restored = [
         p for p in passed if failed and versions.index(p) > versions.index(failed[0])
     ]
+    observed = [events[v] for v in versions if v in passed + failed]
     return {
         "axis": axis,
         "direction": "ascending",
@@ -159,9 +161,7 @@ def boundaries(axis, events):
         "last_failure": failed[-1] if failed else None,
         "first_recovery": next(iter(restored), None),
         "gaps": [v for v in versions if v not in passed + failed],
-        "non_monotonic": bool(
-            restored and versions.index(failed[-1]) > versions.index(restored[0])
-        ),
+        "non_monotonic": sum(a != b for a, b in itertools.pairwise(observed)) > 1,
     }
 
 

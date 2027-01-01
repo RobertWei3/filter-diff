@@ -1,4 +1,5 @@
 """Adversarial evidence checks independent of private bundles and SDKs."""
+
 from copy import deepcopy
 
 import pytest
@@ -141,6 +142,25 @@ def test_nested_negation():
     altered["sdk_filter"]["must"][0] = {"must_not": [term]}
     with pytest.raises(ValueError):
         archive.validate_trace(altered, vectors)
+
+
+def test_release_reversal():
+    from filter_diff.compat import releases
+
+    axis = "qdrant-client"
+    events = dict(zip(releases.AXES[axis], ["passed", "failed", "passed"]))
+    assert releases.boundaries(axis, events)["non_monotonic"]
+
+
+def test_wrong_plan_not_a_release_event():
+    from scripts.phase6_versions import validate
+
+    with pytest.raises(ValueError):
+        validate(
+            {"axis": "qdrant-client", "version": "1.20.0", "plan": "bad"},
+            "qdrant-client",
+            "1.20.0",
+        )
 
 
 def test_reduction_rejects_wrong_witness():
@@ -307,6 +327,21 @@ def test_reject_weak_numeric_equivalence(change):
 
 
 @pytest.mark.parametrize(
+    "change", [{"owned": False}, {"exact": "unverified"}, {"limit": 2.0}]
+)
+def test_release_invalid_parameters(change):
+    from scripts.phase6_versions import check_request
+
+    params = {"owned": True, "exact": None, "limit": 2, "query": [1.0, 0.0, 0.0, 0.0]}
+    with pytest.raises(ValueError):
+        check_request(
+            "vector",
+            {"calls": 1, "parameters": [params | change], "sdk_ids": []},
+            {"query": params["query"], "k": 2},
+        )
+
+
+@pytest.mark.parametrize(
     ("stage", "boundary"),
     [
         ("after", "after_readback"),
@@ -390,6 +425,27 @@ def test_bad_point_does_not_erase_another_point(corrupt_first):
         partial.flushed(TARGET, {"core": {"points": points}}, datasets, invalid)
     )
     assert invalid and "$vector" in found[0][1]["changes"][b]
+
+
+def test_version_rejects_self_reported_failure():
+    from scripts.phase6_versions import check_response
+
+    request = {"filter": {"op": "in", "field": "tag", "value": []}, "vectors": {}}
+    row = {
+        "calls": 1,
+        "sdk_filters": [{"must": [{"key": "meta.tag", "match": {"any": []}}]}],
+        "ids": [],
+        "sdk_ids": [],
+        "status": "failure",
+        "violations": [],
+        "extra_ids": [],
+        "missing_ids": [],
+        "stage": "result",
+        "sdk_completed": True,
+        "framework_filter": {"field": "meta.tag", "operator": "in", "value": []},
+    }
+    with pytest.raises(ValueError):
+        check_response("scan", row, {"request": request, "expected": []})
 
 
 @pytest.mark.parametrize(

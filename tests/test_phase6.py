@@ -26,6 +26,16 @@ def test_build_units():
             ex.summary([bad])
 
 
+def test_nonmonotone_and_gap():
+    from filter_diff.compat.releases import boundaries
+
+    result = boundaries(
+        "qdrant-haystack", {"14.0.0": "failed", "14.0.2": "passed", "15.0.0": "failed"}
+    )
+    assert result["gaps"] == ["14.0.1", "15.0.1"]
+    assert result["non_monotonic"]
+
+
 def test_frozen_sample():
     from pathlib import Path
 
