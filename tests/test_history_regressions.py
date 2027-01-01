@@ -155,6 +155,101 @@ def test_reduction_rejects_wrong_witness():
 
 
 @pytest.mark.parametrize(
+    ("fault", "expected"),
+    [
+        ("score", "changed_failure"),
+        ("approximate", "unchanged"),
+        ("conversion", "regression"),
+    ],
+)
+def test_private_projection_receipt_and_cli(tmp_path, monkeypatch, fault, expected):
+    """Inject controller scores, then use the real admission, store and CLI chain."""
+    import xml.etree.ElementTree as ET
+
+    from filter_diff.cli import main
+    from filter_diff.compat.evidence import decode, encode, sha
+
+    bundle = engine.bundled()
+    case = "approximate" if fault == "approximate" else "runtime"
+    key = (TARGET, "retrieval", "behaviors", case)
+    meta = deepcopy(bundle["52264875763-base"]["meta"])
+    members = {k: b"{}" for k in local.NAMES}
+    sides = {}
+    for i, side in enumerate(("base", "head")):
+        ids = ["a"] if not i else ["b"]
+        raw = {"ids": ids, "sdk_completed": True, "sdk_ids": ids}
+        result = {"operation": "vector", "status": "pass", "ids": ids, "violations": []}
+        if fault == "score":
+            result.update(
+                status="failure",
+                violations=["score"],
+                incorrect_scores={"d": [5.0, 999.0][i]},
+            )
+        if fault == "conversion" and i:
+            result.update(status="failure", violations=["conversion"])
+            raw["sdk_ids"] = ["b", "c"]
+        members[side + ".json"] = encode(
+            {"behaviors": {TARGET: {"retrieval/" + case: raw}}}
+        )
+        sides[side] = (dict(meta), {key: result}, {})
+    code = 0 if expected == "unchanged" else 1
+    monkeypatch.setattr(
+        local,
+        "score",
+        lambda *_: ({"targets": [], "review": [], "exit_code": code}, sides),
+    )
+    receipt = {
+        "members": {k: sha(v) for k, v in members.items()},
+        "run": "local-" + "a" * 32,
+        "exit": code,
+        "base": "b" * 40,
+        "head": "c" * 40,
+        "sweep": False,
+    }
+    runs = local.project(members, receipt)
+    receipt["runs"] = {name: digest(run) for name, run in runs.items()}
+    folder = tmp_path / "data"
+    folder.mkdir()
+    for name, body in members.items():
+        (folder / name).write_bytes(body)
+    pin = tmp_path / "receipt.json"
+    pin.write_bytes(encode(receipt))
+    args = ["--receipt", str(pin), "--store", str(tmp_path / "store")]
+    assert main(["history", "import", "--from", str(folder), *args]) == 0
+    pair = tmp_path / "pair"
+    a, b = runs
+    assert (
+        main(
+            [
+                "history",
+                "compare",
+                "--baseline",
+                a,
+                "--candidate",
+                b,
+                *args,
+                "--out",
+                str(pair),
+            ]
+        )
+        == code
+    )
+    output = pair / "results.json"
+    assert decode(output.read_bytes())["results"][0]["decision"] == expected
+    assert bool(ET.parse(pair / "junit.xml").findall("*/failure")) == bool(code)
+    diag = tmp_path / "diag"
+    assert main(["diagnose", "--from", str(output), *args, "--out", str(diag)]) == code
+    assert (
+        decode((diag / "results.json").read_bytes())["diagnoses"][0]["category"]
+        == {
+            "score": "unknown",
+            "approximate": "ann_variation",
+            "conversion": "result_conversion",
+        }[fault]
+    )
+
+
+@pytest.mark.parametrize(
     ("value", "bounds"), [(1, [1, True]), ("x", ["x", "x"]), (True, [1.0, 1.0])]
 )
 def test_ranges_are_numeric_not_bool_or_string(value, bounds):

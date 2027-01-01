@@ -17,6 +17,7 @@ from filter_diff import checks
 from filter_diff.adapters.haystack import REFERENCE, TARGETS
 from filter_diff.behaviors import command as behaviors
 from filter_diff.cases import CATALOG, SUITES, CaseFileError, load_suite
+from filter_diff.history import command as history
 from filter_diff.matrix_report import write_reports
 from filter_diff.portability import OPERATIONS, REGISTRY, run_matrix
 from filter_diff.report import render_markdown
@@ -54,7 +55,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("targets", help="list available targets")
     review.register(sub)
     behaviors.register(sub)
+    history.register(sub)
     args = parser.parse_args(argv)
+    if args.command in ("history", "diagnose"):
+        return history.main(args)
     if args.command == "behaviors":
         return behaviors.main(args)
     if args.command == "review":

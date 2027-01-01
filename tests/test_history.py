@@ -92,6 +92,48 @@ def test_order(stage):
     assert locate({"sdk": ([1], [])})["category"] == "unknown"
 
 
+def test_hardened_boundaries(tmp_path, monkeypatch):
+    from importlib.metadata import PackageNotFoundError
+
+    from filter_diff.cli import main
+    from filter_diff.compat import capture
+    from filter_diff.history import archive, local
+    from filter_diff.history.diagnosis import explain
+
+    key = ("haystack/chroma/local", "storage", "core", "read-back")
+    fixed = local.projection(
+        {"status": "pass", "verified_readback": True, "changes": {}}
+    )
+    assert engine.change(key, {"status": "failure"}, fixed) == "fixed"
+    row = {
+        "target": key[0],
+        "operation": "scan",
+        "dataset": "core",
+        "case": "eq-string",
+        "head": {"ids": []},
+        "trace": {"sdk_ids": ["a"], "sdk_completed": True},
+        "changed": False,
+        "decision": "regression",
+    }
+    assert explain(row, {})["category"] == "result_conversion"
+
+    def missing(_):
+        raise PackageNotFoundError("qdrant-client")
+
+    monkeypatch.setattr(capture, "environment", missing)
+    path = tmp_path / "fixture.json"
+    path.write_bytes(encode({}))
+    assert main(["history", "replay", "--from", str(path)]) == 2
+    path = tmp_path / "history.json"
+    path.write_bytes(encode({"units": []}))
+    (tmp_path / "manifest.json").write_bytes(
+        encode({"history.json": engine.digest({"units": []})})
+    )
+    monkeypatch.setattr(archive, "DATA", tmp_path)
+    with pytest.raises(ValueError, match="digest"):
+        archive.catalog()
+
+
 def test_trace_rescore():
     from filter_diff.cases import load_suite
     from filter_diff.history.archive import validate_trace
@@ -136,6 +178,41 @@ def test_trace_rescore():
     ):
         with pytest.raises((ValueError, KeyError)):
             validate_trace(dict(row, **delta), v)
+
+
+def test_partial_does_not_erase_failure(tmp_path):
+    from filter_diff.cli import main
+    from filter_diff.history.partial import preserve
+
+    dest = tmp_path / "run"
+    dest.mkdir()
+    info = {"base": "a" * 40, "head": "b" * 40, "exit_code": 2, "errors": ["timeout"]}
+    (dest / "results.json").write_bytes(encode(info))
+    receipt = tmp_path / "partial.json"
+    preserve(dest, receipt)
+    assert (
+        main(
+            [
+                "diagnose",
+                "--from",
+                str(dest),
+                "--receipt",
+                str(receipt),
+                "--out",
+                str(tmp_path / "out"),
+            ]
+        )
+        == 2
+    )
+    assert decode((tmp_path / "out/results.json").read_bytes())["incomplete"]
+    assert (
+        engine.change(
+            ("native/qdrant/local", "scan", "core", "eq-string"),
+            {"status": "inapplicable"},
+            {"status": "inapplicable"},
+        )
+        == "incomplete"
+    )
 
 
 def test_missing_readback_and_runtime():
@@ -249,6 +326,31 @@ def test_same_count_replacement_and_coverage():
     one["key"][-1] = "replaced"
     result = engine.compare(runs, a, b, "source")
     assert result["exit_code"] == 2 and result["counts"]["incomplete"] == 2
+
+
+def test_reject_links_and_unapproved_bytes(tmp_path):
+    from filter_diff.cli import main
+    from filter_diff.history.archive import HERE
+
+    file = tmp_path / "input"
+    file.write_bytes(b"<script>alert(1)</script> https://example.org/?secret=123")
+    link = tmp_path / "linked"
+    link.symlink_to(file)
+    for path in (file, link, HERE / "hosted.json"):
+        assert (
+            main(
+                [
+                    "history",
+                    "import",
+                    "--from",
+                    str(path),
+                    "--store",
+                    str(tmp_path / "store"),
+                ]
+            )
+            == 2
+        )
+    assert not (tmp_path / "store").exists()
 
 
 def test_projection_and_diagnoses():
