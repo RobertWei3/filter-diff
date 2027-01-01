@@ -2,7 +2,7 @@
 
 Build a tool that can reproduce a storage bug locally, explain which operation changed, and check the same behavior on a pull request. Start with Haystack metadata filters. Expand to other frameworks only where the operation and its expected result can be defined precisely.
 
-**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phase 2 implementation and verification complete. See the [six-path results](docs/PHASE2_RESULTS.md) and [comparison guide](docs/PHASE2.md). Phase 3 local exit tests complete. See the [review guide](docs/PHASE3.md) and [measured evidence](docs/PHASE3_RESULTS.md). The first manual GitHub Actions run flagged six incomplete cases. Local validation of the split workflows now covers all 792 cells with zero incomplete cases. Phase 4 local exit tests are documented in the [behavior guide](docs/PHASE4.md) and [measured results](docs/PHASE4_RESULTS.md). Phase 5 local exit tests are complete. The site remains unpublished and managed File Search remains untested. See [the compatibility guide](docs/PHASE5.md) and [exit evidence](docs/PHASE5_RESULTS.md). Phase 6 local exit tests are complete. See the [final review](docs/PHASE6_RESULTS.md#final-acceptance). A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
+**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phase 2 implementation and verification complete. See the [six-path results](docs/PHASE2_RESULTS.md) and [comparison guide](docs/PHASE2.md). Phase 3 local exit tests complete. See the [review guide](docs/PHASE3.md) and [measured evidence](docs/PHASE3_RESULTS.md). The first manual GitHub Actions run flagged six incomplete cases. Local validation of the split workflows now covers all 792 cells with zero incomplete cases. Phase 4 local exit tests are documented in the [behavior guide](docs/PHASE4.md) and [measured results](docs/PHASE4_RESULTS.md). Phase 5 local exit tests are complete. The site remains unpublished and managed File Search remains untested. See [the compatibility guide](docs/PHASE5.md) and [exit evidence](docs/PHASE5_RESULTS.md). Phase 6 local exit tests are complete. See the [final review](docs/PHASE6_RESULTS.md#final-acceptance). Phase 7 local exit tests are complete. See the [investigation results](docs/PHASE7_RESULTS.md). A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
 
 | Phase | User-visible outcome | Evidence required to close |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ Build a tool that can reproduce a storage bug locally, explain which operation c
 | 4. Test more behaviors | Detect inconsistent operations and weak tests | Independent invariants, minimized examples and a mutation report |
 | 5. Extend coverage | Find the tested capabilities of a particular stack | Versioned, reproducible compatibility matrix with links to evidence |
 | 6. Diagnose failures | Compare verified runs and replay reduced failures | Four historical pairs, two live matrices, controlled ANN and release experiments, isolation and cleanup |
+| 7. Investigate filter failures | Isolate causes, search new inputs and replay findings independently | 51-key inventory, controlled probes, repeated discovery, release checks and standalone reproductions |
 
 ## Design decisions shared by all phases
 
@@ -172,3 +173,12 @@ covers the Full and SDK comparisons on candidate tree `cadc515f`. Both retained
 The dependency and scoring advisories were reviewed. The lower ANN recall
 remains a recorded observation. The live isolation, timeout, interruption
 and resource checks are complete. No release or baseline was promoted.
+
+## Phase 7 — Root cause analysis and automated bug discovery
+
+**Complete locally.** The [work plan and exit checks](docs/PHASE7.md)
+are covered by the [measured results](docs/PHASE7_RESULTS.md). All 51
+unknown historical keys remain accounted for. Controlled probes isolated
+fresh discrepancies. The repeated 64-seed search found no new failures.
+Both candidate reviews retained the 69 known failures with no blocking
+regression. Standalone reproductions remain local.
