@@ -2,7 +2,7 @@
 
 Build a tool that can reproduce a storage bug locally, explain which operation changed, and check the same behavior on a pull request. Start with Haystack metadata filters. Expand to other frameworks only where the operation and its expected result can be defined precisely.
 
-**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phase 2 implementation and verification complete. See the [six-path results](docs/PHASE2_RESULTS.md) and [comparison guide](docs/PHASE2.md). Phase 3 local exit tests complete. See the [review guide](docs/PHASE3.md) and [measured evidence](docs/PHASE3_RESULTS.md). The first manual GitHub Actions run flagged six incomplete cases. Local validation of the split workflows now covers all 792 cells with zero incomplete cases. Phase 4 local exit tests are documented in the [behavior guide](docs/PHASE4.md) and [measured results](docs/PHASE4_RESULTS.md). Phase 5 local exit tests are complete. The site remains unpublished and managed File Search remains untested. See [the compatibility guide](docs/PHASE5.md) and [exit evidence](docs/PHASE5_RESULTS.md). Phase 6 local exit tests are complete. See the [final review](docs/PHASE6_RESULTS.md#final-acceptance). Phase 7 local exit tests are complete. See the [investigation results](docs/PHASE7_RESULTS.md). A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
+**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phase 2 implementation and verification complete. See the [six-path results](docs/PHASE2_RESULTS.md) and [comparison guide](docs/PHASE2.md). Phase 3 local exit tests complete. See the [review guide](docs/PHASE3.md) and [measured evidence](docs/PHASE3_RESULTS.md). The first manual GitHub Actions run flagged six incomplete cases. Local validation of the split workflows now covers all 792 cells with zero incomplete cases. Phase 4 local exit tests are documented in the [behavior guide](docs/PHASE4.md) and [measured results](docs/PHASE4_RESULTS.md). Phase 5 local exit tests are complete. The site remains unpublished and managed File Search remains untested. See [the compatibility guide](docs/PHASE5.md) and [exit evidence](docs/PHASE5_RESULTS.md). Phase 6 local exit tests are complete. See the [final review](docs/PHASE6_RESULTS.md#final-acceptance). Phase 7 is complete. See the [investigation results and GitHub Actions reviews](docs/PHASE7_RESULTS.md#github-actions-reviews). A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
 
 | Phase | User-visible outcome | Evidence required to close |
 | --- | --- | --- |
@@ -176,9 +176,15 @@ and resource checks are complete. No release or baseline was promoted.
 
 ## Phase 7 — Root cause analysis and automated bug discovery
 
-**Complete locally.** The [work plan and exit checks](docs/PHASE7.md)
-are covered by the [measured results](docs/PHASE7_RESULTS.md). All 51
-unknown historical keys remain accounted for. Controlled probes isolated
-fresh discrepancies. The repeated 64-seed search found no new failures.
-Both candidate reviews retained the 69 known failures with no blocking
-regression. Standalone reproductions remain local.
+**Complete.** All [Phase 7 exit checks](docs/PHASE7.md) passed. The
+[local experiments](docs/PHASE7_RESULTS.md#local-verification) accounted
+for all 51 unknown historical keys and isolated fresh discrepancies.
+The repeated 64-seed search found no new failures. The standalone
+reproductions passed their clean-environment checks.
+
+[Full #14](https://github.com/RobertWei3/filter-diff/actions/runs/53121203173)
+and [SDK #16](https://github.com/RobertWei3/filter-diff/actions/runs/53143177936)
+succeeded on `cb741ca`. Each covered 1,316 decisions and retained the
+same 69 known failures, with no blocking regressions or incomplete cases.
+Both comparisons returned CLI exit 3. The [review](docs/PHASE7_RESULTS.md#github-actions-reviews)
+accepted the coverage and dependency changes without changing the baselines.

@@ -1,4 +1,10 @@
-# Phase 7 local verification
+# Phase 7 verification and acceptance
+
+**Phase 7 is complete.** All [required exit checks](PHASE7.md) passed.
+The local experiments below cover 7A–7D. The [GitHub Actions reviews](#github-actions-reviews)
+verified the committed implementation and found no blocking regression.
+
+## Local verification
 
 The initial working tree contained the Phase 7 proposal and roadmap changes
 on `eee605d1cb6b125957396c9488268a04498f2a3b`. The reviewed candidate was
@@ -177,7 +183,8 @@ release. Hiding installed dependencies returned 2. See `standalone.log`.
 The known regression was already reported and fixed upstream. The
 Chroma example isolates a compatibility question. The package records
 the limits of the duplicate search. **Zero newly confirmed upstream
-defects.** No issue, PR, message, push, release or publication was made.
+defects.** The reproductions are in the repository. No upstream issue,
+pull request or message was submitted.
 
 ## Final checks
 
@@ -201,7 +208,7 @@ Repeat the baseline block without its PYTHONPATH export. The measured
 wheel SHA-256 was
 `7896e79d4519e74891fd7266cd08cd02402d3305313fe83f39c9e34949750440`.
 
-### Candidate reviews
+### Local candidate reviews
 
 The private launcher used the [Phase 6 receipt protocol](PHASE6.md#offline-reproduction).
 The original Phase 6 launcher and its base guard remain unchanged. For
@@ -260,3 +267,45 @@ The complete pre-review and final inventories matched byte for byte,
 including pre-existing volumes. No filter-diff owner container remained.
 See `before.txt`, `bridge.log`, `pre-review.txt`, `after.txt` and
 `owners.txt`. The source and progress record is `STATUS.md`.
+
+## GitHub Actions reviews
+
+On 2027-01-01 UTC, both manual [matrix runs](../.github/workflows/matrix.yml)
+completed successfully on [`cb741ca`](https://github.com/RobertWei3/filter-diff/commit/cb741ca44135462bc1b14d777b7bf25a75fb85cb).
+The compare and summary jobs passed in each run. The comparison CLI
+returned **3** in both runs, requesting review of the changes described
+below. Both advisories were reviewed and accepted for Phase 7.
+
+| Run | Comparison | Unchanged | Pre-existing failures | Inapplicable | Blocking | Incomplete |
+|---|---|---:|---:|---:|---:|---:|
+| [Full #14](https://github.com/RobertWei3/filter-diff/actions/runs/53121203173) | `eee605d` → `cb741ca` | 1,131 | 69 | 116 | 0 | 0 |
+| [SDK #16](https://github.com/RobertWei3/filter-diff/actions/runs/53143177936) | qdrant-client 1.20.0 → 1.21.0 on `cb741ca` | 1,131 | 69 | 116 | 0 | 0 |
+
+Each run covered 12 targets, seeds 1–64 and 1,316 decisions. The hosted
+controller ran CPython 3.14.11 on Linux x86_64. Each side recorded 795
+passes, 336 observations, 69 failures and 116 exclusions. All 69 failure
+keys and fingerprints matched the archived Phase 5 Full pair.
+
+- **Full.** The dependency and coverage advisories came from the standalone
+  reproduction pins, opt-in scripts and tests. The review lock, worker
+  recipe, case catalog, adapters, scoring and CI configuration stayed fixed.
+- **SDK.** The alternate environment was intentional. Only qdrant-client
+  changed among the 140 requested pins. Both sides used the same source
+  and Qdrant server 1.20.0.
+- **Ranking changes.** Full had two tie changes and two approximate retrieval
+  changes. SDK had three tie changes and two approximate changes. In each
+  tie, `d` ranked first with score 3. The second hit switched between
+  `a` and `b`, both scoring 2. All approximate hits met
+  the filter, score, limit and ordering checks. Exact controls returned
+  p2046 and p2044 throughout. No other scored output or recorded SDK trace
+  changed within either pair. These samples cannot establish a change in
+  ANN recall attributable to the SDK.
+
+The downloaded `filter-diff-review` ZIPs matched GitHub's SHA-256 digests
+for artifacts `18395200575` (Full) and `18403712195` (SDK). Independent
+[rescoring](../src/filter_diff/history/archive.py) reproduced every
+decision and the Markdown and JUnit reports. Two further local checks
+matched the saved summaries on every field after ordering the lists of
+changes by target, operation, dataset and case. The private evidence is
+under `hosted.PNlrKUPN/` and `acceptance.pcy0BSoE/`. The historical
+baselines and the 51 original unknown classifications remain unchanged.
