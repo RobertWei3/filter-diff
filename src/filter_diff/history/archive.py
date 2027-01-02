@@ -1,5 +1,6 @@
 """Controller-owned archive identities. Never execute or extract a member."""
 
+import json
 import xml.etree.ElementTree as ET
 from copy import deepcopy
 from pathlib import Path
@@ -158,11 +159,41 @@ def check_selector(expr, selector, prefix, *, child=False):
 
 
 def validate_trace(row, vectors):
-    if row["status"] == "inapplicable" or row.get("error_type"):
-        return
     cls = REGISTRY[tuple(row["target"].split("/"))]
     rebuilt = {k: row[k] for k in (*decisions.KEY, "filter", "expected_ids")}
     trace = {k: row[k] for k in observations.TRACE if k in row}
+    if row["status"] == "inapplicable":
+        require(row["operation"] == "scan")
+        rebuilt.update(
+            status="inapplicable",
+            reason=cls.scan_unavailable or "Scan capability withdrawn",
+        )
+        require(encode(row) == encode(rebuilt))
+        return
+    if row.get("error_type"):
+        stage = row["stage"]
+        if stage == "translation":
+            require(not trace)
+        else:
+            require(
+                type(trace["calls"]) is int
+                and trace["calls"] == len(trace["sdk_filters"])
+            )
+            observations.ids(trace["sdk_ids"])
+        observations.query(
+            rebuilt,
+            {
+                "trace": trace,
+                "stage": "translation" if stage == "translation" else "query",
+                "error_type": row["error_type"],
+                "error_message": row["error_message"],
+                "refused": row["kind"] == "unsupported",
+            },
+            cls,
+            vectors,
+        )
+        require(encode(row) == encode(rebuilt))
+        return
     observations.query(rebuilt, {"trace": trace, "ids": row["ids"]}, cls, vectors)
     require(encode(rebuilt) == encode(row), "Inconsistent SDK and framework evidence")
     if not {"field_mapping", "filter_translation"}.intersection(row["violations"]):
@@ -186,11 +217,11 @@ def validate_trace(row, vectors):
         )
 
 
-def score(members, base, head, sweep):
+def score(members, base, head, sweep, *, rules=None, today="2026-12-28"):
     d = decode(members["results.json"])
     cfg = d["config"]
     trusted = cfg["trusted"]
-    identity.verify(trusted, d["replay_identity"])
+    require(identity.verify(trusted, None) == d["replay_identity"])
     datasets = load_suite("all")
     pins = dict(
         line.split("==") for line in isolation.lockfile().read_text().splitlines()
@@ -228,8 +259,9 @@ def score(members, base, head, sweep):
         )
     )
     sides = {}
+    frames = {}
     for i, side in enumerate(("base", "head")):
-        frame = decode(members[side + ".json"])
+        frame = frames[side] = decode(members[side + ".json"])
         require(encode(frame["identity"]) == encode(dict(cfg, sha=d[side])))
         require(
             frame["image"] == cfg["worker_images"][i]
@@ -325,14 +357,22 @@ def score(members, base, head, sweep):
             "replay": d["replay_identity"],
         }
         sides[side] = (meta, scores, traces)
-    rows = list(decisions.compare(sides["base"][1], sides["head"][1], {}, "2026-12-28"))
-    for i, row in enumerate(rows):
-        if row["decision"] in decisions.BLOCK:
-            row["fixture"] = f"failure-{i}.yaml"
+    from .validation import check_frames
+
+    check_frames(d, frames, sides)
+    rows = list(
+        decisions.compare(sides["base"][1], sides["head"][1], rules or {}, today)
+    )
+    fixtures = dict(report.fixtures(dict(d, results=rows), datasets))
+    require(members.keys() == NAMES | fixtures.keys(), "Unexpected fixtures")
+    require(all(members[k] == v for k, v in fixtures.items()), "Fixture mismatch")
     require(encode(rows) == encode(d["results"]), "Decision mismatch")
     rebuilt = deepcopy(d)
     report.summarize(rebuilt)
     require(encode(rebuilt) == encode(d))
+    require(
+        json.dumps(d, indent=2, ensure_ascii=False).encode() == members["results.json"]
+    )
     require(
         report.markdown(d).encode() == members["report.md"]
         and report.junit(d).encode() == members["junit.xml"]

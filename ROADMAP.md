@@ -2,17 +2,23 @@
 
 Build a tool that can reproduce a storage bug locally, explain which operation changed, and check the same behavior on a pull request. Start with Haystack metadata filters. Expand to other frameworks only where the operation and its expected result can be defined precisely.
 
-**Status** — Phase 1 implementation and verification complete. See the [measured results](docs/PHASE1_RESULTS.md) and [reproduction guide](docs/PHASE1.md). Phase 2 implementation and verification complete. See the [six-path results](docs/PHASE2_RESULTS.md) and [comparison guide](docs/PHASE2.md). Phase 3 local exit tests complete. See the [review guide](docs/PHASE3.md) and [measured evidence](docs/PHASE3_RESULTS.md). The first manual GitHub Actions run flagged six incomplete cases. Local validation of the split workflows now covers all 792 cells with zero incomplete cases. Phase 4 local exit tests are documented in the [behavior guide](docs/PHASE4.md) and [measured results](docs/PHASE4_RESULTS.md). Phase 5 local exit tests are complete. The site remains unpublished and managed File Search remains untested. See [the compatibility guide](docs/PHASE5.md) and [exit evidence](docs/PHASE5_RESULTS.md). Phase 6 local exit tests are complete. See the [final review](docs/PHASE6_RESULTS.md#final-acceptance). Phase 7 is complete. See the [investigation results and GitHub Actions reviews](docs/PHASE7_RESULTS.md#github-actions-reviews). A phase closes when its exit tests have been demonstrated with saved evidence. Interface examples below describe the intended behavior of the released tool.
+**Status** — Phases 1–7 are complete within their documented scope.
+The [Phase 7 reviews](docs/PHASE7_RESULTS.md#github-actions-reviews) found
+no blocking regression and retained 69 known failures. [Phase 8](docs/PHASE8.md)
+passed its local exit checks. The installed CLI verifies both reviews offline.
+See the [verification record](docs/PHASE8_RESULTS.md). A phase closes only when its exit tests have saved evidence.
+Interface examples describe the intended behavior of the released tool.
 
 | Phase | User-visible outcome | Evidence required to close |
 | --- | --- | --- |
-| 1. Unify the two tools | Run shared Haystack cases locally or in an integration test | Case inventory, seven integrations, two historical failures and fixes |
-| 2. Compare frameworks | Trace one Qdrant query through multiple clients | Reproducible local and server results on three paths |
-| 3. Review PRs | Identify regressions in a proposed change | A clean PR passes, a broken PR fails and an incomplete run cannot pass |
-| 4. Test more behaviors | Detect inconsistent operations and weak tests | Independent invariants, minimized examples and a mutation report |
-| 5. Extend coverage | Find the tested capabilities of a particular stack | Versioned, reproducible compatibility matrix with links to evidence |
-| 6. Diagnose failures | Compare verified runs and replay reduced failures | Four historical pairs, two live matrices, controlled ANN and release experiments, isolation and cleanup |
-| 7. Investigate filter failures | Isolate causes, search new inputs and replay findings independently | 51-key inventory, controlled probes, repeated discovery, release checks and standalone reproductions |
+| 1. [Unify the two tools](docs/PHASE1.md) | Run shared Haystack cases locally or in an integration test | [Case inventory, seven integrations, two historical failures and fixes](docs/PHASE1_RESULTS.md) |
+| 2. [Compare frameworks](docs/PHASE2.md) | Trace one Qdrant query through multiple clients | [Reproducible local and server results on three paths](docs/PHASE2_RESULTS.md) |
+| 3. [Review PRs](docs/PHASE3.md) | Identify regressions in a proposed change | [Clean, broken and incomplete comparisons](docs/PHASE3_RESULTS.md) with separate CLI and workflow outcomes |
+| 4. [Test more behaviors](docs/PHASE4.md) | Detect inconsistent operations and weak tests | [Independent invariants, minimized examples and a mutation report](docs/PHASE4_RESULTS.md) |
+| 5. [Extend coverage](docs/PHASE5.md) | Find the tested capabilities of a particular stack | [Versioned, reproducible compatibility matrix with links to evidence](docs/PHASE5_RESULTS.md) |
+| 6. [Diagnose failures](docs/PHASE6.md) | Compare verified runs and replay reduced failures | [Four historical pairs, two live matrices, controlled ANN and release experiments, isolation and cleanup](docs/PHASE6_RESULTS.md#final-acceptance) |
+| 7. [Investigate filter failures](docs/PHASE7.md) | Isolate causes, search new inputs and replay findings independently | [51-key inventory, controlled probes, repeated discovery, release checks and standalone reproductions](docs/PHASE7_RESULTS.md) |
+| 8. Verify review artifacts | Check a downloaded matrix, trace persistent regressions and act on the verdict | Two historical replays, new Full and SDK comparisons, deterministic reports and tested enforcement options |
 
 ## Design decisions shared by all phases
 
@@ -95,6 +101,11 @@ Use a local clone of `haystack-core-integrations`. Export each integration's sou
 
 **Goal** — A maintainer sees which behavior the PR changed, its impact and a command that reproduces it locally.
 
+**Local evidence** — The first manual GitHub Actions run flagged six
+incomplete cases. Local validation of the split workflows covered all
+792 cells with zero incomplete cases. The CLI blocks regressions. The
+[workflow](docs/PHASE3.md#actions) reports them in advisory mode.
+
 1. **Select work.** Map changed integration files to target keys. Changes to shared evaluation logic or fixtures select all affected targets. Unknown dependencies trigger a conservative fallback. Keep a stable summary check even for documentation-only changes and explain why no relevant work was selected.
 2. **Build a fair comparison.** Run base and proposed revisions in separate environments using the same trusted case revision and pinned dependencies unless the dependency change is itself under review. Verify imported source paths. Record both SHAs, the test configuration and image versions. Reject stale baselines or incompatible case revisions.
 3. **Classify changes.** Compare target, operation, case and actual outcome. A failure that changes from one missing ID to every document is a worsening even if both versions fail. Track approved exceptions by case, owner, reason and review date. Require review for changes to expectations or coverage.
@@ -133,6 +144,10 @@ Start with count versus matched IDs. Add updates and deletions only on resources
 ## Phase 5 — Expand the ecosystem and publish compatibility evidence
 
 **Goal** — A developer can look up a specific framework, integration, backend, version and mode and see which behaviors have actually been tested.
+
+**Local evidence** — The [offline export](docs/PHASE5_RESULTS.md) covers
+1,432 rows. The site remains unpublished and managed File Search remains
+untested.
 
 1. **Expand one axis at a time.** Reuse the Qdrant comparison for LlamaIndex, then add a second shared backend such as Chroma or pgvector. Add a native SDK path when it helps isolate translation or storage behavior. Require a capability declaration, reproducible environment, controls and cleanup tests for each path.
 2. **Model memory separately.** For LangGraph, test namespace scoping, pagination and persistence where supported. For Google ADK, seed two synthetic users and applications with distinct records and assert scope on retrieval. Verify positive recall before treating an empty response as evidence of isolation. Keep Google File Search in a separate retrieval suite.
@@ -188,3 +203,22 @@ succeeded on `cb741ca`. Each covered 1,316 decisions and retained the
 same 69 known failures, with no blocking regressions or incomplete cases.
 Both comparisons returned CLI exit 3. The [review](docs/PHASE7_RESULTS.md#github-actions-reviews)
 accepted the coverage and dependency changes without changing the baselines.
+
+## Phase 8 — Verify review artifacts and surface persistent regressions
+
+**Local exit checks passed.** A maintainer can verify a downloaded Full or
+SDK comparison offline, see what changed since an explicitly selected
+baseline and decide whether to block a change. The Phase 7 hosted checks
+required a private verifier. A successful advisory workflow can still
+contain a blocking CLI verdict.
+
+| Priority | Work | Exit evidence |
+|---|---|---|
+| P0 · 8A | Verify Phase 7 Full #14 and SDK #16 from an installed wheel | Reproduce both 1,316-decision reviews, including all nine ranking changes, without changing the four-pair historical ledger |
+| P0 · 8B | Verify new comparisons against independently trusted run metadata | Recompute clean, blocking, incomplete and advisory outcomes. Reject conflicting identities and survive interrupted retries |
+| P1 · 8C | Compare verified runs against an explicit baseline | Keep a regression visible after it becomes pre-existing in the next pair. Show the repair and link each verdict to evidence |
+| P1 · 8D | Expose the verdict in Actions and offer opt-in regression enforcement | Exercise both modes, preserve advisory defaults and fail on incomplete evidence in either mode |
+
+All four milestones are required. See the [assessment, implementation
+order and exit tests](docs/PHASE8.md). Further backend expansion, a
+separate ANN study, public deployment and paid cloud checks remain deferred.

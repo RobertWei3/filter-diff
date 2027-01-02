@@ -42,12 +42,12 @@ def register(sub):
     return parser
 
 
-def replay(args, data):
+def replay(args, data, *, repo=None):
     command = [
         "filter-diff",
         "review",
         "--repo",
-        os.environ.get("FILTER_DIFF_REPLAY_REPO") or str(args.repo),
+        repo or os.environ.get("FILTER_DIFF_REPLAY_REPO") or str(args.repo),
         "--base",
         data.get("base", args.base),
         "--head",
@@ -109,6 +109,12 @@ def run_pair(args, data, out, datasets, hashes):
         selection={k: v for k, v in config.items() if k != "worker_images"},
         layers=[isolation.runtime(img) for img in dict.fromkeys(config["worker_images"])])
     data["replay_identity"] = identity.verify(config["trusted"], args.replay_identity)
+    if args.scope == "full" and args.behaviors == 64:
+        data["execution"] = {
+            "run": int(os.environ.get("GITHUB_RUN_ID", "0")),
+            "attempt": int(os.environ.get("GITHUB_RUN_ATTEMPT", "1")),
+            "policy": "review-1",
+        }
     rules = {}
     if plan.git(args.repo, "ls-tree", base, "--", plan.POLICY):
         rules = decisions.exceptions(plan.git(args.repo, "show", f"{base}:{plan.POLICY}"))
@@ -145,6 +151,8 @@ def run_pair(args, data, out, datasets, hashes):
         data[f"{role}_seconds"] = round(time.monotonic() - start, 3)
     if len(results) == 2:
         today = datetime.now(timezone.utc).date().isoformat()
+        if "execution" in data:
+            data["execution"]["date"] = today
         data["results"] = list(decisions.compare(results["base"], results["head"], rules, today))
 
 

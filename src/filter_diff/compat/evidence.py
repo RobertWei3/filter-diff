@@ -66,12 +66,15 @@ def read(path, expected=None):
     return data
 
 
-def unpack(data, names):
+def unpack(data, names, *, optional=None):
     """Read flat regular members in memory. Never materialize archive paths."""
     require(len(data) <= 4_000_000, "Oversize archive")
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        actual = set(archive.namelist())
         require(
-            len(archive.infolist()) == len(names) and set(archive.namelist()) == names,
+            len(archive.infolist()) == len(actual)
+            and names <= actual <= names | (optional or set())
+            and sum(m.file_size for m in archive.infolist()) <= 32_000_000,
             "Unexpected members",
         )
         result = {}

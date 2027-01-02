@@ -3,6 +3,10 @@ name: Full Compatibility Matrix
 on:
   workflow_dispatch:
     inputs:
+      fail-on-regression:
+        description: Fail the summary check for blocking regressions in this pair
+        type: boolean
+        default: false
       dependency-sweep:
         description: Run the weekly Qdrant SDK comparison on the same commit
         type: boolean
@@ -18,4 +22,5 @@ jobs:
   matrix:
     uses: ./.github/workflows/review.yml
     with:
+      fail-on-regression: ${{ inputs.fail-on-regression || false }}
       dependency-sweep: ${{ github.event.schedule == '43 5 * * 0' || (github.event_name == 'workflow_dispatch' && inputs.dependency-sweep) }}

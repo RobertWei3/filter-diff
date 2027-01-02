@@ -254,3 +254,37 @@ def diagnose(data):
         "diagnoses": rows,
         "controls": controls(),
     }
+
+
+def describe_changes(data):
+    """Attach reviewed source pointers and the validated controller replay."""
+    from .archive import catalog
+
+    units = catalog()
+    storage = {
+        (r["target"], r["dataset"]): r["head"]["changes"]
+        for r in data["results"]
+        if r["operation"] == "storage" and "changes" in r["head"]
+    }
+    for index, row in enumerate(data["results"]):
+        if row["decision"] in ("unchanged", "inapplicable") and not row["changed"]:
+            continue
+        key = identity(row)
+        diagnosis = explain(row, storage)
+        row["detail"] = {
+            "expected": units[key]["expected"] if key in units else "strict read-back",
+            "pointer": f"#/results/{index}",
+            "sources": [
+                {
+                    "archive": m["archive"],
+                    "member": m["side"] + ".json",
+                    "sha256": m["frame"],
+                }
+                for m in data["meta"]
+            ],
+            "replay": data["meta"][1]["replay_command"],
+            **{
+                k: diagnosis[k]
+                for k in ("first", "category", "confidence", "limits", "next_action")
+            },
+        }

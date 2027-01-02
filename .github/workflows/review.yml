@@ -10,6 +10,10 @@ on:
       harness-sha:
         description: Trusted filter-diff commit for external callers
         type: string
+      fail-on-regression:
+        description: Fail the summary check for blocking regressions in this pair
+        type: boolean
+        default: false
       dependency-sweep:
         description: Compare the same revision with the alternate pinned Qdrant client
         type: boolean
@@ -18,11 +22,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: filter-diff-${{ github.repository }}-${{ github.event.pull_request.number || github.event.schedule || github.ref }}
+  group: filter-diff-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}-${{ !github.event.pull_request && inputs.dependency-sweep && 'sdk' || 'full' }}
   cancel-in-progress: true
 
 jobs:
   compare:
+    outputs:
+      status: ${{ steps.controller.outputs.status }}
+      digest: ${{ steps.controller.outputs.digest }}
+      evidence: ${{ steps.upload.outputs.artifact-url }}
     runs-on: ubuntu-latest
     # Up to two 480s image builds and two 540s revisions, plus setup and upload.
     timeout-minutes: 55
@@ -72,6 +80,7 @@ jobs:
             fi
           fi
       - name: Compare revisions
+        id: controller
         timeout-minutes: 45
         env:
           FILTER_DIFF_REPLAY_REPO: .
@@ -92,25 +101,41 @@ jobs:
             0|1|3) ;;
             2)
               echo "::error::Comparison incomplete. See the job summary and filter-diff-review artifact for missing evidence."
-              exit 2 ;;
+              ;;
             *) exit "$status" ;;
           esac
           for file in results.json junit.xml report.md; do
             test -s "evidence/$file"
           done
           .venv/bin/python -I - "$status" <<'PY'
-          import json, sys
+          import hashlib, json, os, sys
           from pathlib import Path
           out = Path("evidence")
           data = json.loads((out / "results.json").read_text())
-          if data["exit_code"] != int(sys.argv[1]) or data["errors"]:
+          status = int(sys.argv[1])
+          if type(data["exit_code"]) is not int or data["exit_code"] != status or (status != 2 and data["errors"]):
               raise SystemExit("Inconsistent comparison status")
-          if data["targets"]:
+          if status != 2 and data["targets"]:
               for side in ("base", "head"):
                   if not (out / f"{side}.json").stat().st_size:
                       raise SystemExit(f"Missing {side} evidence")
+          for row in data.get("results", []):
+              if "fixture" in row and not (out / row["fixture"]).stat().st_size:
+                  raise SystemExit("Missing failure fixture")
+          def digest(value):
+              return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+          files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir()}
+          if "config" in data:
+              print("Trusted configuration SHA-256", digest(data["config"]))
+              print("Evaluation", data.get("execution"))
+          if "GITHUB_OUTPUT" in os.environ:
+              with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+                  print(f"status={status}", file=stream)
+                  print(f"digest={digest(files)}", file=stream)
           PY
+          if [[ "$status" == 2 ]]; then exit 2; fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        id: upload
         if: always()
         with:
           name: filter-diff-review
@@ -131,20 +156,74 @@ jobs:
           name: filter-diff-review
           path: evidence
           digest-mismatch: error
-      - name: Publish advisory
+      - name: Publish comparison
+        id: publish
         if: always()
         env:
           DOWNLOAD: ${{ steps.download.outcome }}
+          EXECUTION: ${{ needs.compare.result }}
+          STATUS: ${{ needs.compare.outputs.status }}
+          DIGEST: ${{ needs.compare.outputs.digest }}
+          EVIDENCE: ${{ needs.compare.outputs.evidence }}
         run: |
-          if [[ "$DOWNLOAD" != success || ! -s evidence/report.md ]]; then
-            echo '**Incomplete** — no verified comparison summary is available.' >> "$GITHUB_STEP_SUMMARY"
+          python3 -I - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          env = os.environ
+          out = Path("evidence")
+          def publish(body):
+              with open(env["GITHUB_STEP_SUMMARY"], "a") as stream:
+                  stream.write(body)
+          def incomplete():
+              publish("**Incomplete** — no verified comparison summary is available.\n")
+              raise SystemExit(2)
+          if env["DOWNLOAD"] != "success" or not (out / "report.md").is_file() or not env.get("EVIDENCE"):
+              incomplete()
+          files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir()}
+          digest = hashlib.sha256(json.dumps(files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+          if digest != env.get("DIGEST") or not (out / "report.md").stat().st_size:
+              incomplete()
+          data = json.loads((out / "results.json").read_bytes())
+          code = data["exit_code"]
+          if type(code) is not int or code not in range(4) or str(code) != env.get("STATUS"):
+              incomplete()
+          label = ("clean", "blocking regression", "incomplete", "review required")[code]
+          cfg = data.get("config", {})
+          versions = [cfg.get(k, {}).get("qdrant-client", "n/a") for k in ("dependencies", "head_dependencies")]
+          counts = " · ".join(f"{n} {k}" for k, n in sorted(data["counts"].items()))
+          lines = [
+              f"## Execution {env['EXECUTION']} · CLI exit {code} · {label}",
+              f"Pair reference `{data.get('base')}` → `{data.get('head')}`",
+              f"qdrant-client {' → '.join(versions)} · {counts or 'no selected cases'}",
+              f"[Review evidence]({env['EVIDENCE']}) · Use `history compare` offline for a separate long-term baseline.",
+          ]
+          if code == 1:
+              fixtures = [r["fixture"] for r in data["results"] if "fixture" in r]
+              if not fixtures or not data.get("replay"):
+                  incomplete()
+              lines += [f"First fixture `{fixtures[0]}`", "```sh", data["replay"], "```"]
+          if not data.get("targets") or code == 2:
+              lines.append((out / "report.md").read_text())
+          publish("\n\n".join(lines))
+          PY
+      - name: Require complete comparison
+        if: always()
+        env:
+          EXECUTION: ${{ needs.compare.result }}
+          PUBLISHED: ${{ steps.publish.outcome }}
+          STATUS: ${{ needs.compare.outputs.status }}
+          ENFORCE: ${{ inputs.fail-on-regression || false }}
+        run: |
+          if [[ "$EXECUTION" != success || "$PUBLISHED" != success ]]; then
+            echo "::error::Missing comparison or summary."
             exit 2
           fi
-          echo '**Advisory.** Run the replay command from the reviewed repository root.' >> "$GITHUB_STEP_SUMMARY"
-          echo >> "$GITHUB_STEP_SUMMARY"
-          cat evidence/report.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Require complete comparison
-        if: always() && needs.compare.result != 'success'
-        run: |
-          echo "::error::The comparison did not complete successfully. Inspect the compare job and its evidence."
-          exit 2
+          case "$STATUS" in
+            0|3) exit 0 ;;
+            1)
+              if [[ "$ENFORCE" == true ]]; then
+                echo "::error::Blocking regression. See the fixture and replay in the summary."
+                exit 1
+              fi ;;
+            *) exit 2 ;;
+          esac

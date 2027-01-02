@@ -177,8 +177,8 @@ def junit(data):
     return xml_report(suite)
 
 
-def write(out, data, datasets):
-    summarize(data)
+def fixtures(data, datasets):
+    """Render only controller-derived members, shared by writer and verifier."""
     for index, row in enumerate(data["results"]):
         if row["decision"] not in BLOCK | {"excepted"}:
             continue
@@ -193,13 +193,13 @@ def write(out, data, datasets):
                 from filter_diff.behaviors.report import fixture as generated_fixture
                 spec = reduced["input"]
                 body = generated_fixture(spec["docs"], spec["filter"], reduced["expected_ids"], row["case"])
-            (out / row["fixture"]).write_text(yaml.safe_dump(body))
+            yield row["fixture"], yaml.safe_dump(body).encode()
             continue
         dataset = datasets[row["dataset"]]
         if row["operation"] == "storage":
             row["fixture"] = f"failure-{index}.yaml"
             fixture = {"documents": [{"id": d.id, "meta": d.meta} for d in dataset.documents], "cases": []}
-            (out / row["fixture"]).write_text(yaml.safe_dump(fixture, sort_keys=False))
+            yield row["fixture"], yaml.safe_dump(fixture, sort_keys=False).encode()
             continue
         case = next(c for c in dataset.cases if c.id == row["case"])
         spec = {"id": case.id, "group": case.group, "filter": case.filter, "why": case.why}
@@ -207,7 +207,13 @@ def write(out, data, datasets):
             spec["expected_ids"] = sorted(case.expected_ids)
         fixture = {"documents": [{"id": d.id, "meta": d.meta} for d in dataset.documents], "cases": [spec]}
         row["fixture"] = f"failure-{index}.yaml"
-        (out / row["fixture"]).write_text(yaml.safe_dump(fixture, sort_keys=False))
+        yield row["fixture"], yaml.safe_dump(fixture, sort_keys=False).encode()
+
+
+def write(out, data, datasets):
+    summarize(data)
+    for name, content in fixtures(data, datasets):
+        (out / name).write_bytes(content)
     (out / "results.json").write_text(json.dumps(data, indent=2, ensure_ascii=False))
     (out / "report.md").write_text(markdown(data))
     (out / "junit.xml").write_text(junit(data))

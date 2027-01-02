@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from filter_diff.cli import main
+from filter_diff.compat.evidence import digest, sha
 from filter_diff.review import plan
 
 
@@ -84,11 +85,23 @@ def test_publish_separate_from_incomplete_gate(
     assert fetch["with"]["digest-mismatch"] == "error"
     assert publish["env"]["DOWNLOAD"] == "${{ steps.download.outcome }}"
     assert publish["if"] == "always()"
-    assert gate["if"] == "always() && needs.compare.result != 'success'"
+    assert gate["if"] == "always()"
+    assert gate["env"]["EXECUTION"] == "${{ needs.compare.result }}"
+    assert gate["env"]["PUBLISHED"] == "${{ steps.publish.outcome }}"
     summary = tmp_path / "summary.md"
     (tmp_path / "evidence").mkdir()
     (tmp_path / "evidence/report.md").write_text(report)
-    env = dict(os.environ, GITHUB_STEP_SUMMARY=str(summary), DOWNLOAD=download)
+    (tmp_path / "evidence/results.json").write_text('{"exit_code":2,"counts":{}}')
+    files = {p.name: sha(p.read_bytes()) for p in (tmp_path / "evidence").iterdir()}
+    env = dict(
+        os.environ,
+        GITHUB_STEP_SUMMARY=str(summary),
+        DOWNLOAD=download,
+        STATUS="2",
+        EXECUTION="failure",
+        EVIDENCE="https://example.invalid/artifact",
+        DIGEST=digest(files),
+    )
 
     def run(step):
         return subprocess.run(
@@ -233,7 +246,9 @@ def test_compare_script_requires_matching_artifacts(
         (True, "full", 64, True),
     ],
 )
-def test_bootstrap_uses_only_the_trusted_cli(tmp_path, jobs, supported, scope, seeds, sweep):
+def test_bootstrap_uses_only_the_trusted_cli(
+    tmp_path, jobs, supported, scope, seeds, sweep
+):
     import sys
 
     step = next(
@@ -278,3 +293,124 @@ echo tests > evidence/junit.xml
     assert ("::warning::" in result.stdout) == (not supported)
     if supported:
         assert args[args.index("--behaviors") + 1] == str(seeds)
+
+
+@pytest.mark.parametrize("code", range(4))
+def test_controller_outputs_summary_and_gate(tmp_path, jobs, code):
+    import sys
+
+    step = next(s for s in jobs["compare"]["steps"] if s.get("id") == "controller")
+    _, publish, gate = jobs["summary"]["steps"]
+    folder = tmp_path / ".venv/bin"
+    folder.mkdir(parents=True)
+    (folder / "python").symlink_to(sys.executable)
+    cli = folder / "filter-diff"
+    cli.write_text(f"#!/bin/sh\nexit {code}\n")
+    cli.chmod(0o755)
+    out = tmp_path / "evidence"
+    out.mkdir()
+    data = {
+        "base": "a" * 40,
+        "head": "b" * 40,
+        "exit_code": code,
+        "targets": ["test"],
+        "errors": [],
+        "results": [],
+        "counts": {},
+        "config": {
+            "dependencies": {"qdrant-client": "1.20.0"},
+            "head_dependencies": {"qdrant-client": "1.21.0"},
+        },
+    }
+    if code == 1:
+        data.update(
+            counts={"regression": 1},
+            results=[{"fixture": "failure-0.yaml"}],
+            replay="filter-diff review --base a --head b",
+        )
+        (out / "failure-0.yaml").write_text("control")
+    for name in ("base.json", "head.json", "junit.xml", "report.md"):
+        (out / name).write_text("controlled")
+    (out / "results.json").write_text(json.dumps(data))
+    outputs, summary = tmp_path / "outputs", tmp_path / "summary"
+    env = dict(
+        os.environ,
+        BASE=data["base"],
+        HEAD_REV=data["head"],
+        SCOPE="full",
+        SWEEP="false",
+        GITHUB_OUTPUT=str(outputs),
+        GITHUB_STEP_SUMMARY=str(summary),
+        EXECUTION="failure" if code == 2 else "success",
+        DOWNLOAD="success",
+        EVIDENCE="https://example.invalid/artifact",
+        PUBLISHED="success",
+    )
+
+    def run(step, **kwargs):
+        return subprocess.run(
+            ["bash", "-eo", "pipefail", "-c", step["run"]],
+            cwd=tmp_path,
+            env=dict(env, **kwargs),
+            timeout=10,
+            check=False,
+            capture_output=True,
+        ).returncode
+
+    assert run(step) == (2 if code == 2 else 0)
+    env.update(
+        {
+            k.upper(): v
+            for k, v in (
+                line.split("=", 1) for line in outputs.read_text().splitlines()
+            )
+        }
+    )
+    assert run(publish) == 0
+    body = summary.read_text()
+    for part in (
+        data["base"],
+        data["head"],
+        "1.20.0",
+        "1.21.0",
+        f"CLI exit {code}",
+        env["EVIDENCE"],
+    ):
+        assert part in body
+    if code == 1:
+        assert "failure-0.yaml" in body and data["replay"] in body
+    if code == 3:
+        assert "review required" in body and "approved" not in body
+    for enforce in ("true", "false"):
+        assert run(gate, ENFORCE=enforce) == (
+            2 if code == 2 else int(code == 1 and enforce == "true")
+        )
+        assert run(gate, ENFORCE=enforce, PUBLISHED="failure") == 2
+        assert run(gate, ENFORCE=enforce, EXECUTION="skipped") == 2
+    assert run(publish, STATUS="9") == 2
+    assert run(publish, DOWNLOAD="failure") == 2
+    assert run(publish, EVIDENCE="") == 2
+    (out / "head.json").write_text("changed")
+    assert run(publish) == 2
+
+
+def test_opt_in_and_concurrency():
+    root = Path(__file__).resolve().parents[1] / ".github/workflows"
+    matrix, review = [
+        yaml.load((root / name).read_text(), Loader=yaml.BaseLoader)
+        for name in ("matrix.yml", "review.yml")
+    ]
+    for workflow, trigger in ((matrix, "workflow_dispatch"), (review, "workflow_call")):
+        option = workflow["on"][trigger]["inputs"]["fail-on-regression"]
+        assert option["default"] == "false" and option["type"] == "boolean"
+    assert (
+        matrix["jobs"]["matrix"]["with"]["fail-on-regression"]
+        == "${{ inputs.fail-on-regression || false }}"
+    )
+    assert review["concurrency"]["cancel-in-progress"] == "true"
+    group = review["concurrency"]["group"]
+    assert "github.event.pull_request.number || github.ref" in group
+    assert (
+        "!github.event.pull_request && inputs.dependency-sweep && 'sdk' || 'full'"
+        in group
+    )

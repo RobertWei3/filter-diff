@@ -175,6 +175,12 @@ def query(row, observation, cls, vectors):
                 raise ValueError("Invalid score")
     portability.assess(row, vectors)
     portability.check_conversion(row, row["filter"], cls.prefix)
+    if row["operation"] == "vector" and any(
+        doc in vectors and not math.isclose(score, vectors[doc][0], abs_tol=1e-6)
+        for doc, score in zip(row["ids"], row["scores"], strict=True)
+    ):
+        row["violations"].append("score")
+        row.update(status="failure", kind="incorrect_result")
 
 
 def point_changes(key, dataset, points, vectors, *, partial=False):
@@ -407,6 +413,7 @@ def collect(root, roots, config, datasets, sha, image, versions, *, partial=None
                         except (ValueError, TypeError, AttributeError, KeyError) as exc:
                             raise mapped.InvalidMapping(key, probes, exc) from exc
                     run = legacy(key, dataset, record, server, versions)
+                    run["history_readback"] = record["stored"]
                     if probes:
                         run["mapping_probes"] = probes
                     data["legacy"].setdefault(key, {})[name] = run

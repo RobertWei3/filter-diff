@@ -198,6 +198,8 @@ def compare(runs, baseline, candidate, axis):
     invalid = bool(
         set(drift) & {"generator", "contract", "seeds", "version mismatch", "coverage"}
     )
+    if "origin" in x and "origin" in y:
+        invalid |= bool(set(drift) & {"controller", "platform", "python", "dependencies"})
     reviews = list(x["advisory"]) if x["run"] == y["run"] else []
     if confounded or packages:
         reviews.append("Review environment changes")
@@ -276,6 +278,11 @@ def compare(runs, baseline, candidate, axis):
             for side in (left, right)
         ],
     }
+    if "origin" in x and "origin" in y:
+        from .diagnosis import describe_changes
+
+        data["pair_exits"] = [x["exit"], y["exit"]]
+        describe_changes(data)
     report.summarize(data)
     return data
 

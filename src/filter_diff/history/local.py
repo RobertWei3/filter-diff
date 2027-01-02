@@ -1,6 +1,8 @@
 """Local full-matrix admissions require a separate trusted controller receipt."""
 
+import json
 import re
+from datetime import date
 
 from filter_diff.behaviors.evaluate import comparable
 from filter_diff.cases import load_suite
@@ -53,12 +55,24 @@ def projection(value):
 
 
 def project(members, receipt):
-    require(set(members) == NAMES and type(receipt["exit"]) is int)
+    require(NAMES <= members.keys() and type(receipt["exit"]) is int)
     require(receipt["members"] == {k: sha(v) for k, v in members.items()})
     run = receipt["run"]
     require(re.fullmatch("local-[0-9a-f]{32}", run) and type(receipt["sweep"]) is bool)
-    d, sides = score(members, receipt["base"], receipt["head"], receipt["sweep"])
+    options = {}
+    if "evaluation" in receipt:
+        evaluation = receipt["evaluation"]
+        require(evaluation["policy"] == "review-1")
+        options["today"] = date.fromisoformat(evaluation["date"]).isoformat()
+        options["rules"] = decisions.exceptions(json.dumps(evaluation["exceptions"]))
+    d, sides = score(
+        members, receipt["base"], receipt["head"], receipt["sweep"], **options
+    )
     require(d["exit_code"] == receipt["exit"] and receipt["exit"] in (0, 1, 3))
+    return project_scores(members, d, sides, run, "readback_required" in receipt)
+
+
+def project_scores(members, d, sides, run, require_readback):
     units = catalog()
     datasets = load_suite("all")
     results = {}
@@ -70,8 +84,7 @@ def project(members, receipt):
                 value = readback(frame, key, dataset)
                 if value is None:
                     require(
-                        "readback_required" not in receipt
-                        and (key in scores or key not in units),
+                        not require_readback and (key in scores or key not in units),
                         "Missing raw storage evidence",
                     )
                     continue
@@ -151,7 +164,9 @@ def project(members, receipt):
 def admit(folder, receipt):
     require(not safe(receipt).resolve().is_relative_to(safe(folder).resolve()))
     pin = decode(read(receipt))
-    data = {k: read(folder / k, pin["members"][k]) for k in NAMES}
+    names = set(pin["members"])
+    require(NAMES <= names <= NAMES | {f"failure-{i}.yaml" for i in range(1400)})
+    data = {k: read(folder / k, pin["members"][k]) for k in names}
     runs = project(data, pin)
     require(pin["runs"] == {k: digest(v) for k, v in runs.items()})
     return runs

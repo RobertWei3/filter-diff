@@ -7,6 +7,9 @@ from pathlib import Path
 from subprocess import SubprocessError
 from unittest.mock import patch
 from zipfile import BadZipFile
+from zlib import error as CompressionError
+
+from yaml import YAMLError
 
 from filter_diff.compat.evidence import decode, encode, read
 from filter_diff.review.report import junit, text
@@ -15,9 +18,36 @@ from . import engine
 from .diagnosis import diagnose
 
 
+def evidence_option(parser):
+    parser.add_argument(
+        "--evidence",
+        nargs=2,
+        action="append",
+        metavar=("ZIP", "RUN_OR_RECORD"),
+        help="reverify an original ZIP against a reviewed run ID or independent record (repeatable)",
+    )
+
+
+def load(args):
+    if getattr(args, "evidence", None):
+        from . import verification
+
+        if args.store or args.receipt:
+            raise ValueError("Choose one evidence protocol")
+        return verification.load(args.evidence)
+    return engine.load(args.store, args.receipt) if args.store else None
+
+
 def register(sub):
     root = sub.add_parser("history", help="import, reconcile and compare evidence")
     commands = root.add_subparsers(dest="action", required=True)
+    cmd = commands.add_parser("verify", help="rescore a trusted matrix ZIP offline")
+    cmd.add_argument("--from", dest="source", type=Path, required=True)
+    cmd.add_argument("--out", type=Path, required=True)
+    authority = cmd.add_mutually_exclusive_group(required=True)
+    authority.add_argument("--run", help="bundled reviewed run ID")
+    authority.add_argument("--record", type=Path, help="independent run record")
+    cmd.add_argument("--attempt", type=int)
     for action in ("reduce", "replay"):
         cmd = commands.add_parser(action)
         cmd.add_argument("--from", dest="source", type=Path, required=True)
@@ -28,7 +58,12 @@ def register(sub):
             cmd.add_argument("--out", type=Path, required=True)
     for mode in ("import", "compare", "reconcile"):
         cmd = commands.add_parser(mode)
-        cmd.add_argument("--store", type=Path, required=True)
+        if mode == "compare":
+            sources = cmd.add_mutually_exclusive_group(required=True)
+            sources.add_argument("--store", type=Path)
+            evidence_option(sources)
+        else:
+            cmd.add_argument("--store", type=Path, required=True)
         cmd.add_argument("--receipt", type=Path, action="append", default=[])
         if mode == "import":
             cmd.add_argument(
@@ -50,6 +85,7 @@ def register(sub):
     )
     cmd.add_argument("--receipt", type=Path, action="append", default=[])
     cmd.add_argument("--store", type=Path)
+    evidence_option(cmd)
     cmd.add_argument("--from", dest="source", type=Path, required=True)
     cmd.add_argument("--out", type=Path, required=True)
 
@@ -69,6 +105,15 @@ def write(out, data):
             )
     if "results" in data:
         (out / "junit.xml").write_text(junit(data))
+        if "pair_exits" in data:
+            lines.extend(
+                [
+                    "Explicit reference comparison. Original pair exits "
+                    + str(data["pair_exits"]),
+                    "Changed dependencies " + text(data["packages"]),
+                    "",
+                ]
+            )
         lines.extend(
             [
                 " | ".join(f"{name} {n}" for name, n in sorted(data["counts"].items())),
@@ -103,6 +148,16 @@ def write(out, data):
                 lines.append(
                     f"- {' / '.join(engine.decisions.identity(r))} · {r['decision']} · {r['outputs'][1]}"
                 )
+                if "detail" in r:
+                    detail = r["detail"]
+                    lines.extend(
+                        [
+                            f"  - Expected {text(detail['expected'])}",
+                            f"  - Baseline {text(r['base'])} → candidate {text(r['head'])}",
+                            f"  - First divergence {detail['first']} · {detail['confidence']} confidence · {text(detail['limits'])}",
+                            f"  - [Evidence](results.json{detail['pointer']}) · `{detail['replay']}`",
+                        ]
+                    )
     elif "ledger" in data:
         lines.extend(
             [
@@ -155,12 +210,19 @@ def main(args):
                 return write(args.out, check(args.source, receipt))
             pair = engine.verify(
                 decode(read(engine.safe(args.source))),
-                engine.load(args.store, args.receipt) if args.store else None,
+                load(args),
             )
             result = diagnose(pair)
             code = write(args.out, result)
             engine.append(args.out / "comparison.json", encode(pair))
             return code
+        if args.action == "verify":
+            from . import verification
+
+            summary, _ = verification.verify(
+                args.source, run=args.run, record_path=args.record, attempt=args.attempt
+            )
+            return verification.publish(args.out, summary)
         if args.action in ("replay", "reduce"):
             with patch.dict(
                 os.environ,
@@ -207,7 +269,7 @@ def main(args):
             engine.install(args.store, runs)
             print("Imported", *runs)
             return 0
-        runs = engine.load(args.store, args.receipt)
+        runs = load(args)
         if args.action == "reconcile":
             return write(args.out, engine.reconcile(runs))
         return write(
@@ -220,8 +282,11 @@ def main(args):
         KeyError,
         IndexError,
         AttributeError,
+        NotImplementedError,
         RecursionError,
         BadZipFile,
+        CompressionError,
+        YAMLError,
         ImportError,
         PackageNotFoundError,
         SubprocessError,
@@ -231,7 +296,15 @@ def main(args):
         print(
             "Incomplete evidence.",
             str(exc)
-            if isinstance(exc, ValueError) and str(exc).startswith("Expected one run")
+            if isinstance(exc, ValueError)
+            and str(exc).startswith(
+                (
+                    "Expected one run",
+                    "Unsupported run schema",
+                    "Unsupported evaluation policy",
+                    "Unknown reviewed run",
+                )
+            )
             else type(exc).__name__,
             file=sys.stderr,
         )
