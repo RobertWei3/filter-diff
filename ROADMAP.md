@@ -2,11 +2,11 @@
 
 Build a tool that can reproduce a storage bug locally, explain which operation changed, and check the same behavior on a pull request. Start with Haystack metadata filters. Expand to other frameworks only where the operation and its expected result can be defined precisely.
 
-**Status** — Phases 1–7 are complete within their documented scope.
-The [Phase 7 reviews](docs/PHASE7_RESULTS.md#github-actions-reviews) found
-no blocking regression and retained 69 known failures. [Phase 8](docs/PHASE8.md)
-passed its local exit checks. The installed CLI verifies both reviews offline.
-See the [verification record](docs/PHASE8_RESULTS.md). A phase closes only when its exit tests have saved evidence.
+**Status** — Phases 1–8 are complete within their documented scope.
+The [Phase 8 hosted reviews](docs/PHASE8_RESULTS.md#github-actions-reviews)
+and offline verification agreed on all 1,316 decisions per matrix.
+Both retained 69 known failures with no blocking regressions or
+incomplete cases. A phase closes only when its exit tests have saved evidence.
 Interface examples describe the intended behavior of the released tool.
 
 | Phase | User-visible outcome | Evidence required to close |
@@ -18,7 +18,7 @@ Interface examples describe the intended behavior of the released tool.
 | 5. [Extend coverage](docs/PHASE5.md) | Find the tested capabilities of a particular stack | [Versioned, reproducible compatibility matrix with links to evidence](docs/PHASE5_RESULTS.md) |
 | 6. [Diagnose failures](docs/PHASE6.md) | Compare verified runs and replay reduced failures | [Four historical pairs, two live matrices, controlled ANN and release experiments, isolation and cleanup](docs/PHASE6_RESULTS.md#final-acceptance) |
 | 7. [Investigate filter failures](docs/PHASE7.md) | Isolate causes, search new inputs and replay findings independently | [51-key inventory, controlled probes, repeated discovery, release checks and standalone reproductions](docs/PHASE7_RESULTS.md) |
-| 8. Verify review artifacts | Check a downloaded matrix, trace persistent regressions and act on the verdict | Two historical replays, new Full and SDK comparisons, deterministic reports and tested enforcement options |
+| 8. [Verify review artifacts](docs/PHASE8.md) | Check a downloaded matrix, trace persistent regressions and act on the verdict | [Two historical replays, explicit baseline comparisons, tested enforcement options and verified Full and SDK runs](docs/PHASE8_RESULTS.md) |
 
 ## Design decisions shared by all phases
 
@@ -206,19 +206,27 @@ accepted the coverage and dependency changes without changing the baselines.
 
 ## Phase 8 — Verify review artifacts and surface persistent regressions
 
-**Local exit checks passed.** A maintainer can verify a downloaded Full or
-SDK comparison offline, see what changed since an explicitly selected
-baseline and decide whether to block a change. The Phase 7 hosted checks
-required a private verifier. A successful advisory workflow can still
-contain a blocking CLI verdict.
+**Complete.** Phase 8 closed on 2027-01-02 UTC. All four
+[milestones](docs/PHASE8.md) passed their exit checks. Maintainers can
+verify a downloaded matrix offline, compare it with an explicit baseline
+and opt into regression enforcement in Actions.
 
 | Priority | Work | Exit evidence |
 |---|---|---|
-| P0 · 8A | Verify Phase 7 Full #14 and SDK #16 from an installed wheel | Reproduce both 1,316-decision reviews, including all nine ranking changes, without changing the four-pair historical ledger |
-| P0 · 8B | Verify new comparisons against independently trusted run metadata | Recompute clean, blocking, incomplete and advisory outcomes. Reject conflicting identities and survive interrupted retries |
-| P1 · 8C | Compare verified runs against an explicit baseline | Keep a regression visible after it becomes pre-existing in the next pair. Show the repair and link each verdict to evidence |
-| P1 · 8D | Expose the verdict in Actions and offer opt-in regression enforcement | Exercise both modes, preserve advisory defaults and fail on incomplete evidence in either mode |
+| P0 · 8A | Verify Phase 7 Full #14 and SDK #16 from an installed wheel | The wheel reproduced both reviews and all nine ranking changes. The four-pair ledger stayed identical. |
+| P0 · 8B | Verify new comparisons against independently trusted run metadata | All four exits matched. Conflicting identities were rejected and interrupted retries converged. |
+| P1 · 8C | Compare verified runs against an explicit baseline | A → C still flagged the regression after B → C classified it as pre-existing. A → D confirmed recovery. |
+| P1 · 8D | Expose the verdict in Actions and offer opt-in regression enforcement | Local tests covered both modes. Incomplete evidence failed in both. The hosted runs preserved the advisory default. |
 
-All four milestones are required. See the [assessment, implementation
-order and exit tests](docs/PHASE8.md). Further backend expansion, a
-separate ANN study, public deployment and paid cloud checks remain deferred.
+[CI #13](https://github.com/RobertWei3/filter-diff/actions/runs/53270380559),
+[Full #17](https://github.com/RobertWei3/filter-diff/actions/runs/53270394876)
+and [SDK #18](https://github.com/RobertWei3/filter-diff/actions/runs/53270397167)
+succeeded on `e4d9c53`. Both matrices returned CLI exit 3, which the
+installed wheel reproduced offline. Full flagged changes to coverage
+and review rules. SDK flagged
+the intentional qdrant-client 1.20.0 → 1.21.0 comparison. The
+[verification record](docs/PHASE8_RESULTS.md#github-actions-reviews)
+documents the advisories and unchanged baselines.
+
+Further backend expansion, a separate ANN study, public deployment and
+paid cloud checks remain deferred.

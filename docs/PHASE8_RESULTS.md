@@ -1,14 +1,14 @@
 # Phase 8 verification record
 
-**Local exit checks passed.** Both new matrices returned review status 3.
-Neither introduced a blocking or incomplete decision. No new hosted
-run was requested. The [exit criteria](PHASE8.md) cover the two retained
-Actions archives, independently authorized new matrices, explicit
-reference comparisons and local execution of the workflow steps.
+**Phase 8 closed on 2027-01-02 UTC.** All four [milestones](PHASE8.md)
+passed their exit checks. The [GitHub Actions reviews](#github-actions-reviews)
+and independent offline verification agreed on every decision. Neither
+matrix introduced a blocking regression or an incomplete case.
+
 Evidence paths below are relative to the ignored `report/phase8/` directory
 unless otherwise indicated. Do not publish private archives or receipts.
 
-## Reproduce a reviewed run
+## Reproduce a Phase 7 review
 
 Install the base wheel and PyYAML 6.0.5 in a fresh CPython environment.
 Use the original ZIP without extracting or repacking it. The two IDs
@@ -222,7 +222,8 @@ The actual workflow scripts ran locally. Both modes passed for 0 and
 3. Only the opt-in mode failed for 1. Both failed for 2, unavailable
 jobs, missing or changed evidence, download errors, status disagreement
 and summary failure. Documentation-only selection and trusted bootstrap
-tests passed. No branch rules changed. No workflow was dispatched.
+tests passed. The hosted runs used the default advisory mode. Branch
+rules stayed unchanged.
 
 ## Local acceptance
 
@@ -334,8 +335,62 @@ initial network list and left zero owned containers. Reports were
 checked for credential patterns and private paths. Raw data, local
 receipts and diagnostic logs remain ignored.
 
-**Limits.** This verifies the current complete matrix and policy only.
-Partial PR selections keep the existing review path. The local comparisons
-used a different platform from the hosted runs. No new Actions execution,
-baseline promotion, upstream report, deployment or publication occurred.
-The 69 known failures still require their own investigations.
+## GitHub Actions reviews
+
+On 2027-01-02 UTC, [CI #13](https://github.com/RobertWei3/filter-diff/actions/runs/53270380559)
+passed on [`e4d9c53`](https://github.com/RobertWei3/filter-diff/commit/e4d9c5327078c91549b24bb0dfb4837fc91e4166).
+Ruff, 456 unit tests, three Docker isolation tests and the behavior and
+mutation controls passed. Both manual matrices ran concurrently on
+`main` at that commit. Each completed on attempt 1 with
+`fail-on-regression=false`. The comparison and summary jobs succeeded
+on both axes.
+
+| Run | Reviewed inputs | Controller / offline exit | Advisory disposition |
+|---|---|---|---|
+| [Full #17](https://github.com/RobertWei3/filter-diff/actions/runs/53270394876) | Parent `860cb19` → `e4d9c53` | 3 / 3 | The Phase 8 changes include test coverage and review rules. Keep the existing baseline. |
+| [SDK #18](https://github.com/RobertWei3/filter-diff/actions/runs/53270397167) | `e4d9c53` on both sides | 3 / 3 | Only qdrant-client changed among 140 pins. The 1.21.0 comparison leaves the 1.20.0 lock in place. |
+
+Each matrix covered 12 targets and seeds 1–64. Of 1,316 decisions per
+pair, 1,131 were unchanged, 69 pre-existing and 116 inapplicable.
+All 69 historical failure keys and fingerprints matched. Both comparisons
+had zero blocking regressions, fixes or incomplete cases. Each side
+recorded 795 passes, 336 observations, 69 failures and 116 exclusions.
+
+Each pair had one allowed tie and two approximate retrieval changes.
+The native Qdrant tie moved from `d, b` to `d, a` in both runs, with
+scores 3 and 2. All approximate hits were eligible, scores were valid
+and exact controls passed. The shorter SDK results remain measurements.
+
+| Docker target | Full #17 approximate IDs | SDK #18 approximate IDs |
+|---|---|---|
+| LangChain Qdrant | p2046, p2024 → p2046, p2044 | p2046, p2024 → p2026 |
+| Native Qdrant | p1566 → p2046, p1046 | p288 → p2042 |
+
+### Verify the hosted artifacts
+
+The upload, download and GitHub artifact service digests matched the
+original ZIP bytes. The verifier also matched the controller's digest
+of the individual members. The installed wheel and checkout produced
+byte-identical verification summaries for each run.
+
+| Run | Artifact ID | ZIP bytes | SHA-256 |
+|---|---:|---:|---|
+| Full #17 | 18454693259 | 763312 | `39cc7099214190363881d7b4ae733787f759b9fc9acc30c7f3d982acef549dd8` |
+| SDK #18 | 18454163401 | 763492 | `8440d443c358c44994b59b787aaeceec6b3d1d8b553069431661f6724b567013` |
+
+The [independent run records](#authorize-a-new-matrix) bind GitHub
+metadata, controller logs, reviewed revisions and base policy. The
+original ZIPs, records and verification logs remain private under
+`report/phase8/hosted-e4d9c53/`. From the checkout, run each command
+separately with the retained evidence. Both should return 3.
+
+```sh
+h=report/phase8/hosted-e4d9c53
+filter-diff history verify --from "$h/full.zip" --record "$h/full.trusted.json" --attempt 1 --out "$h/full-recheck"
+filter-diff history verify --from "$h/sdk.zip" --record "$h/sdk.trusted.json" --attempt 1 --out "$h/sdk-recheck"
+```
+
+**Scope of closure.** Phase 8 verifies the complete matrix and current
+policy. Partial PR selections keep the existing review path. Exit 3
+records a request for review and grants no approval. No baseline was
+promoted. The 69 known failures remain open for investigation.
